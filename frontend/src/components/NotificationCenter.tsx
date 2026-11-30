@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState, type ReactElement } from 'react'
-import { useNavigate } from 'react-router-dom'
+import { useLocation, useNavigate } from 'react-router-dom'
 import Icon from './Icon'
 import { useAnnouncements, useProjects } from '../hooks/usePortfolioData'
 import {
@@ -24,6 +24,7 @@ import {
 
 export default function NotificationCenter(): ReactElement {
   const navigate = useNavigate()
+  const location = useLocation()
   const { projects, loading: loadingProjects } = useProjects()
   const { announcements, loading: loadingAnnouncements } = useAnnouncements()
 
@@ -47,10 +48,27 @@ export default function NotificationCenter(): ReactElement {
     [projects, announcements]
   )
 
-  const unreadCount = useMemo(
-    () => items.filter((item) => isNotificationUnread(item, readState)).length,
+  const unreadItems = useMemo(
+    () => items.filter((item) => isNotificationUnread(item, readState)),
     [items, readState]
   )
+  const unreadCount = unreadItems.length
+
+  // Si le visiteur ouvre directement une publication (ex. clic sur une notification Push), la marquer lue
+  useEffect(() => {
+    const currentPath = `${location.pathname}${location.search}`
+    const matching = items.find(
+      (item) => item.url === currentPath && isNotificationUnread(item, readState)
+    )
+    if (!matching) return
+
+    const next: NotificationReadState = {
+      ...readState,
+      readIds: [...readState.readIds, matching.id],
+    }
+    setReadState(next)
+    saveNotificationReadState(next)
+  }, [location.pathname, location.search, items, readState])
 
   useEffect(() => {
     const syncPushState = (): void => {
@@ -224,25 +242,23 @@ export default function NotificationCenter(): ReactElement {
               <div className="p-6 text-center text-xs text-muted">
                 Chargement des publications…
               </div>
-            ) : items.length === 0 ? (
+            ) : unreadItems.length === 0 ? (
               <div className="p-6 text-center space-y-1.5">
-                <p className="text-sm font-medium text-ink">Aucune notification pour le moment</p>
+                <p className="text-sm font-medium text-ink">Vous êtes à jour</p>
                 <p className="text-xs text-muted">
-                  Les nouveaux projets et annonces apparaîtront ici dès leur publication.
+                  Aucune nouvelle notification pour le moment. Les prochains projets et annonces
+                  apparaîtront ici dès leur publication.
                 </p>
               </div>
             ) : (
-              items.map((item) => {
-                const unread = isNotificationUnread(item, readState)
+              unreadItems.map((item) => {
                 const isProject = item.kind === 'project'
                 return (
                   <button
                     key={item.id}
                     type="button"
                     onClick={() => handleOpenItem(item)}
-                    className={`w-full text-left px-4 py-3.5 transition-colors hover:bg-paper/80 cursor-pointer flex items-start gap-3 ${
-                      unread ? 'bg-indigo/[0.04]' : ''
-                    }`}
+                    className="w-full text-left px-4 py-3.5 transition-colors hover:bg-paper/80 cursor-pointer flex items-start gap-3 bg-indigo/[0.04]"
                   >
                     <div
                       className={`mt-0.5 size-8 rounded-lg flex items-center justify-center shrink-0 ${
@@ -278,12 +294,10 @@ export default function NotificationCenter(): ReactElement {
                       )}
                     </div>
 
-                    {unread && (
-                      <span
-                        className="mt-2 size-2 rounded-full bg-indigo shrink-0"
-                        aria-label="Non lu"
-                      />
-                    )}
+                    <span
+                      className="mt-2 size-2 rounded-full bg-indigo shrink-0"
+                      aria-label="Non lu"
+                    />
                   </button>
                 )
               })
