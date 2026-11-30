@@ -1,5 +1,4 @@
 import webpush from 'web-push'
-import { createClient } from '@supabase/supabase-js'
 
 const DEFAULT_SUPABASE_URL = 'https://bemwrrgnquvnuuxjghhm.supabase.co'
 const DEFAULT_SUPABASE_ANON_KEY = 'sb_publishable_SpSllH6khfzhvjIceQPOZA_WPlckQAV'
@@ -13,24 +12,16 @@ function sanitizeRelativeUrl(rawUrl) {
   return '/'
 }
 
-async function verifyAdminJwt(supabaseUrl, anonKey, jwt) {
-  if (!jwt) return false
-  try {
-    const res = await fetch(`${supabaseUrl}/rest/v1/rpc/is_admin`, {
-      method: 'POST',
-      headers: {
-        apikey: anonKey,
-        Authorization: `Bearer ${jwt}`,
-        'Content-Type': 'application/json',
-      },
-      body: '{}',
-    })
-    if (!res.ok) return false
-    const result = await res.json()
-    return result === true
-  } catch {
-    return false
-  }
+async function callAdminRpc(supabaseUrl, anonKey, jwt, rpcName, params) {
+  return fetch(`${supabaseUrl}/rest/v1/rpc/${rpcName}`, {
+    method: 'POST',
+    headers: {
+      apikey: anonKey,
+      Authorization: `Bearer ${jwt}`,
+      'Content-Type': 'application/json',
+    },
+    body: JSON.stringify(params),
+  })
 }
 
 export default async function handler(req, res) {
@@ -45,24 +36,22 @@ export default async function handler(req, res) {
     process.env.VITE_SUPABASE_PUBLISHABLE_KEY ||
     process.env.VITE_SUPABASE_ANON_KEY ||
     DEFAULT_SUPABASE_ANON_KEY
-  const serviceKey = process.env.SUPABASE_SERVICE_ROLE_KEY
 
   const vapidPublicKey = process.env.VAPID_PUBLIC_KEY || process.env.VITE_VAPID_PUBLIC_KEY
   const vapidPrivateKey = process.env.VAPID_PRIVATE_KEY
-  const vapidSubject = process.env.VAPID_SUBJECT || 'mailto:contact@angydev.com'
+  const vapidSubject = process.env.VAPID_SUBJECT || 'mailto:angynewdev@gmail.com'
 
-  if (!serviceKey || !vapidPublicKey || !vapidPrivateKey) {
+  if (!vapidPublicKey || !vapidPrivateKey) {
     return res.status(503).json({
       ok: false,
       error:
-        'Notifications Push non configurées sur le serveur (VAPID_PUBLIC_KEY, VAPID_PRIVATE_KEY ou SUPABASE_SERVICE_ROLE_KEY manquante).',
+        'Notifications Push non configurées sur le serveur (VAPID_PUBLIC_KEY ou VAPID_PRIVATE_KEY manquante).',
     })
   }
 
   const authHeader = typeof req.headers.authorization === 'string' ? req.headers.authorization : ''
   const jwt = authHeader.startsWith('Bearer ') ? authHeader.slice(7).trim() : ''
-  const isAdmin = await verifyAdminJwt(supabaseUrl, anonKey, jwt)
-  if (!isAdmin) {
+  if (!jwt) {
     return res.status(403).json({ ok: false, error: 'Accès réservé à l’administrateur.' })
   }
 
@@ -77,25 +66,34 @@ export default async function handler(req, res) {
     return res.status(400).json({ ok: false, error: 'Titre de notification requis.' })
   }
 
-  webpush.setVapidDetails(vapidSubject, vapidPublicKey, vapidPrivateKey)
+  // La RPC vérifie public.is_admin() côté Postgres avec le JWT de l'admin
+  const fetchRes = await callAdminRpc(
+    supabaseUrl,
+    anonKey,
+    jwt,
+    'get_push_subscriptions_for_admin',
+    { p_topic: topic }
+  )
 
-  const supabaseAdmin = createClient(supabaseUrl, serviceKey, {
-    auth: { persistSession: false, autoRefreshToken: false },
-  })
+  if (fetchRes.status === 401 || fetchRes.status === 403) {
+    return res.status(403).json({ ok: false, error: 'Accès réservé à l’administrateur.' })
+  }
 
-  const { data: subscriptions, error: fetchError } = await supabaseAdmin
-    .from('push_subscriptions')
-    .select('id, endpoint, p256dh, auth')
-    .contains('topics', [topic])
-
-  if (fetchError) {
+  if (!fetchRes.ok) {
+    const errText = await fetchRes.text().catch(() => '')
+    if (errText.includes('Forbidden') || errText.includes('42501')) {
+      return res.status(403).json({ ok: false, error: 'Accès réservé à l’administrateur.' })
+    }
     return res.status(500).json({ ok: false, error: 'Impossible de lire les abonnements.' })
   }
 
+  const subscriptions = await fetchRes.json().catch(() => [])
   const list = Array.isArray(subscriptions) ? subscriptions : []
   if (list.length === 0) {
     return res.status(200).json({ ok: true, sent: 0, failed: 0, cleaned: 0 })
   }
+
+  webpush.setVapidDetails(vapidSubject, vapidPublicKey, vapidPrivateKey)
 
   const payload = JSON.stringify({
     title,
@@ -134,7 +132,9 @@ export default async function handler(req, res) {
   )
 
   if (expiredIds.length > 0) {
-    await supabaseAdmin.from('push_subscriptions').delete().in('id', expiredIds)
+    await callAdminRpc(supabaseUrl, anonKey, jwt, 'delete_push_subscriptions_by_ids', {
+      p_ids: expiredIds,
+    }).catch(() => undefined)
   }
 
   return res.status(200).json({
