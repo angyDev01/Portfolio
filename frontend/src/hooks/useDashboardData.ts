@@ -640,9 +640,9 @@ export function useDashboardData() {
           prev.map((a) =>
             a.id === announcementId
               ? {
-                  ...a,
-                  comments: a.comments.map((c) => ({ ...c, is_approved: true })),
-                }
+                ...a,
+                comments: a.comments.map((c) => ({ ...c, is_approved: true })),
+              }
               : a
           )
         )

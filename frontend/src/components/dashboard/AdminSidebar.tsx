@@ -89,18 +89,10 @@ export default function AdminSidebar({
           onClick={() => onCloseMobile()}
           className="flex items-center gap-2.5 text-ink hover:text-indigo transition-colors"
         >
-          <span className="flex items-center gap-2 text-[20px] font-bold tracking-[-0.03em]">
-            <span
-              className="inline-flex items-center justify-center size-7 rounded-md bg-indigo text-indigo-fg text-xs font-extrabold tracking-tight shrink-0"
-              aria-hidden="true"
-            >
-              A.
-            </span>
-            <span>
-              Angy<span className="text-indigo">.</span>
-            </span>
+          <span className="text-[20px] font-bold tracking-[-0.03em]">
+            Angy<span className="text-indigo">.</span>
           </span>
-          <span className="px-2 py-0.5 rounded-full bg-surface border border-line text-[11px] font-medium text-muted">
+          <span className="px-2 py-0.5 rounded-md bg-surface border border-line text-[11px] font-medium text-muted">
             Atelier
           </span>
         </Link>
@@ -137,11 +129,10 @@ export default function AdminSidebar({
                     type="button"
                     onClick={() => handleTabClick(item.id)}
                     aria-current={isActive ? 'page' : undefined}
-                    className={`btn-tactile w-full flex items-center justify-between gap-2.5 px-3 py-2.5 rounded-lg text-sm font-medium transition-colors cursor-pointer ${
-                      isActive
-                        ? 'bg-surface text-ink border border-line shadow-2xs'
-                        : 'text-muted hover:text-ink hover:bg-surface/60 border border-transparent'
-                    }`}
+                    className={`btn-tactile w-full flex items-center justify-between gap-2.5 px-3 py-2.5 rounded-lg text-sm font-medium transition-colors cursor-pointer ${isActive
+                      ? 'bg-surface text-ink border border-line shadow-2xs'
+                      : 'text-muted hover:text-ink hover:bg-surface/60 border border-transparent'
+                      }`}
                   >
                     <span className="flex items-center gap-2.5 min-w-0">
                       <Icon
