@@ -612,14 +612,13 @@ export function useDashboardData() {
       }
 
       const payload: SaveAnnouncementInput = { ...input, cover_image_url: finalCoverUrl }
-      const res = editingId
+      const res: { ok: boolean; id?: string; error?: string } = editingId
         ? await portfolioService.updateAnnouncement(editingId, payload)
         : await portfolioService.createAnnouncement(payload)
 
       if (res.ok) {
         let toastMsg = editingId ? 'Annonce mise à jour.' : 'Annonce publiée.'
-        const createdId = 'id' in res && typeof res.id === 'string' ? res.id : undefined
-        const targetId = editingId || createdId
+        const targetId: string | undefined = editingId || res.id
         if (notifySubscribers && payload.is_published) {
           const pushRes = await sendAdminPushNotification({
             topic: 'announcements',
