@@ -11,13 +11,14 @@ interface NavItem {
   to: string
   label: string
   end?: boolean
-  prefetch?: 'projects' | 'skills' | 'profile' | 'announcements'
+  prefetch?: 'projects' | 'skills' | 'profile' | 'announcements' | 'credentials'
 }
 
 const NAV_ITEMS: NavItem[] = [
   { to: '/', label: 'Accueil', end: true },
   { to: '/projets', label: 'Projets', prefetch: 'projects' },
   { to: '/competences', label: 'Compétences', prefetch: 'skills' },
+  { to: '/parcours', label: 'Parcours', prefetch: 'credentials' },
   { to: '/actualites', label: 'Actualités', prefetch: 'announcements' },
 ]
 
@@ -105,10 +106,18 @@ export default function Navbar(): ReactElement {
           <Link
             to="/"
             onClick={() => closeMenu(false)}
-            className="text-[20px] font-bold tracking-[-0.03em] text-ink hover:text-indigo transition-colors py-2"
+            className="inline-flex items-center gap-2 text-[20px] font-bold tracking-[-0.03em] text-ink hover:text-indigo transition-colors py-2"
             aria-label="Angy — accueil"
           >
-            Angy<span className="text-indigo">.</span>
+            <span
+              className="inline-flex items-center justify-center size-7 rounded-md bg-indigo text-indigo-fg text-xs font-extrabold tracking-tight shrink-0"
+              aria-hidden="true"
+            >
+              A.
+            </span>
+            <span>
+              Angy<span className="text-indigo">.</span>
+            </span>
           </Link>
 
           {/* Navigation Desktop : texte simple, filet indigo sous l'actif */}

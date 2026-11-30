@@ -2,6 +2,7 @@ import { useState, useEffect, type ReactElement } from 'react'
 import { Link } from 'react-router-dom'
 import type { DbProject } from '../types/database'
 import { useAdminSession } from '../hooks/useAdminSession'
+import BrowserFrame from './BrowserFrame'
 import ProjectCoverBadges from './ProjectCoverBadges'
 import ShareButton from './ShareButton'
 import TechLogo from './TechLogo'
@@ -49,6 +50,17 @@ export default function ProjectCard({
 
   const hasCover = Boolean(cover && !coverFailed)
   const HeadingTag = headingLevel
+  const safeDemoUrl = demo_url && isSafeUrl(demo_url) ? sanitizeUrl(demo_url, '') : ''
+  const previewHost = (() => {
+    if (safeDemoUrl) {
+      try {
+        return new URL(safeDemoUrl).host
+      } catch {
+        // Repli sur le slug projet
+      }
+    }
+    return `projets/${slug}`
+  })()
 
   const projectShareItem: ShareItem = {
     kind: 'project',
@@ -139,7 +151,11 @@ export default function ProjectCard({
     return (
       <article className={`relative group grid grid-cols-1 lg:grid-cols-12 gap-8 items-start pb-10 ${className}`}>
         {hasCover && (
-          <div className="lg:col-span-7 relative aspect-video w-full rounded-lg overflow-hidden bg-surface border border-line">
+          <BrowserFrame
+            label={previewHost}
+            className="lg:col-span-7 group-hover:border-indigo/40"
+            mediaClassName="bg-surface"
+          >
             <img
               src={cover!}
               alt={title}
@@ -148,7 +164,7 @@ export default function ProjectCard({
               onError={() => setCoverFailed(true)}
             />
             <ProjectCoverBadges isFeatured={is_featured} status={status} />
-          </div>
+          </BrowserFrame>
         )}
 
         <div className={`${hasCover ? 'lg:col-span-5' : 'lg:col-span-12'} flex flex-col gap-4`}>
@@ -171,7 +187,7 @@ export default function ProjectCard({
               {skills.slice(0, 5).map((tech) => (
                 <li
                   key={tech}
-                  className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-surface border border-line text-xs font-medium text-ink"
+                  className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-surface border border-line text-xs font-medium text-ink"
                 >
                   <TechLogo name={tech} size={13} />
                   <span>{tech}</span>
@@ -224,7 +240,11 @@ export default function ProjectCard({
     <article className={`relative group flex flex-col justify-between gap-4 ${className}`}>
       <div>
         {hasCover && (
-          <div className="relative aspect-video w-full rounded-lg overflow-hidden bg-surface border border-line mb-5">
+          <BrowserFrame
+            label={previewHost}
+            className="mb-5 group-hover:border-indigo/40"
+            mediaClassName="bg-surface"
+          >
             <img
               src={cover!}
               alt={title}
@@ -233,7 +253,7 @@ export default function ProjectCard({
               onError={() => setCoverFailed(true)}
             />
             <ProjectCoverBadges isFeatured={is_featured} status={status} />
-          </div>
+          </BrowserFrame>
         )}
 
         {!hasCover && (

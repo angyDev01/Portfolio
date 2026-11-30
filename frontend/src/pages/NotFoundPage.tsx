@@ -5,11 +5,12 @@ export default function NotFoundPage(): ReactElement {
   return (
     <section
       aria-labelledby="not-found-title"
-      className="pt-24 pb-16 md:pt-36 md:pb-28 transition-colors"
+      className="pt-24 pb-16 md:pt-36 md:pb-28 atelier-grid-bg border-b border-line transition-colors"
     >
       <div className="container-custom max-w-[60ch]">
-        <p className="font-mono text-xs font-medium text-indigo mb-3">
-          Erreur 404
+        <p className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-surface border border-line font-mono text-xs font-medium text-indigo mb-5">
+          <span className="size-1.5 rounded-full bg-indigo" aria-hidden="true" />
+          <span>Erreur 404</span>
         </p>
         <h1
           id="not-found-title"

@@ -29,7 +29,7 @@ export default function AvatarImage({
   if (!hasValidSrc) {
     return (
       <div
-        className={`rounded-full bg-zinc-800 border border-zinc-700 flex items-center justify-center text-zinc-300 shrink-0 select-none overflow-hidden ${className}`}
+        className={`rounded-full bg-surface-elevated border border-line flex items-center justify-center text-ink shrink-0 select-none overflow-hidden ${className}`}
         aria-hidden="true"
       >
         {initials ? (

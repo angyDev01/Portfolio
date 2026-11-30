@@ -1,6 +1,14 @@
 import { useState, useEffect, useRef, type FormEvent, type ReactElement } from 'react'
+import Icon from '../Icon'
 import LinkInsertControl from './LinkInsertControl'
+import { FocusGuard, useFocusTrap } from '../../hooks/useFocusTrap'
 import type { DbSkill, SkillCategoryType } from '../../types/database'
+import {
+  ADMIN_BTN_PRIMARY_CLS,
+  ADMIN_BTN_SECONDARY_CLS,
+  ADMIN_INPUT_CLS,
+  ADMIN_LABEL_CLS,
+} from './AdminPrimitives'
 
 interface SkillModalProps {
   isOpen: boolean
@@ -40,7 +48,16 @@ export default function SkillModal({
     display_order: 0,
     is_featured: false,
   })
+  const [saving, setSaving] = useState(false)
+
+  const modalRef = useRef<HTMLDivElement | null>(null)
   const descriptionRef = useRef<HTMLTextAreaElement | null>(null)
+
+  const handleClose = (): void => {
+    if (!saving) onClose()
+  }
+
+  const { focusFirst, focusLast } = useFocusTrap(modalRef, isOpen, handleClose)
 
   useEffect(() => {
     if (editingSkill) {
@@ -68,59 +85,84 @@ export default function SkillModal({
 
   const handleSubmit = async (e: FormEvent): Promise<void> => {
     e.preventDefault()
-    const success = await onSave(
-      editingSkill ? editingSkill.id : null,
-      {
+    if (saving) return
+    setSaving(true)
+    try {
+      const success = await onSave(editingSkill ? editingSkill.id : null, {
         name: form.name,
         category: form.category,
         icon: form.icon,
         description: form.description,
         display_order: form.display_order,
         is_featured: form.is_featured,
-      }
-    )
+      })
 
-    if (success) {
-      onClose()
+      if (success) {
+        onClose()
+      }
+    } finally {
+      setSaving(false)
     }
   }
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs">
-      <div className="glass-card max-w-md w-full p-6 border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-900 shadow-2xl">
-        <div className="flex items-center justify-between mb-4">
-          <h3 className="text-base font-bold text-zinc-900 dark:text-zinc-100">
-            {editingSkill ? 'Modifier la compétence' : 'Ajouter une compétence'}
-          </h3>
+    <div
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="skill-modal-title"
+      onClick={handleClose}
+      className="fixed inset-0 z-[80] flex items-end sm:items-center justify-center p-0 sm:p-6 bg-black/75 backdrop-blur-sm modal-backdrop-animate"
+    >
+      <div
+        ref={modalRef}
+        tabIndex={-1}
+        onClick={(e) => e.stopPropagation()}
+        className="w-full max-w-md rounded-t-2xl sm:rounded-2xl border border-line bg-surface p-5 sm:p-6 shadow-2xl sheet-dialog-animate focus:outline-none"
+      >
+        <FocusGuard onFocus={focusLast} />
+
+        <div className="flex items-center justify-between pb-4 border-b border-line mb-4">
+          <div className="flex items-center gap-2.5">
+            <div className="p-2 rounded-lg bg-indigo/10 text-indigo">
+              <Icon name="skills" className="size-4" />
+            </div>
+            <h3 id="skill-modal-title" className="text-base font-semibold text-ink">
+              {editingSkill ? 'Modifier la compétence' : 'Ajouter une compétence'}
+            </h3>
+          </div>
           <button
             type="button"
-            onClick={onClose}
-            className="text-zinc-400 hover:text-zinc-600 dark:hover:text-zinc-200 cursor-pointer"
+            disabled={saving}
+            onClick={handleClose}
+            aria-label="Fermer la fenêtre"
+            className="btn-tactile size-9 rounded-lg flex items-center justify-center text-muted hover:text-ink hover:bg-surface-elevated transition-colors cursor-pointer disabled:opacity-50"
           >
-            ✕
+            <Icon name="close" className="size-4" />
           </button>
         </div>
 
-        <form onSubmit={handleSubmit} className="space-y-3">
+        <form onSubmit={handleSubmit} className="space-y-4">
           <div>
-            <label className="block text-xs font-mono text-zinc-700 dark:text-zinc-300 mb-1">
-              Nom *
+            <label htmlFor="skill-name" className={ADMIN_LABEL_CLS}>
+              Nom <span className="text-rose-500">*</span>
             </label>
             <input
+              id="skill-name"
               type="text"
               required
               value={form.name}
               onChange={(e) => setForm({ ...form, name: e.target.value })}
-              className="w-full px-3 py-2 rounded-lg bg-zinc-50 dark:bg-zinc-950 border border-zinc-300 dark:border-zinc-800 text-zinc-900 dark:text-zinc-100 text-xs focus:border-indigo-500 focus:outline-none"
+              className={ADMIN_INPUT_CLS}
             />
           </div>
 
           <div className="grid grid-cols-2 gap-3">
             <div>
-              <label className="block text-xs font-mono text-zinc-700 dark:text-zinc-300 mb-1">
+              <label htmlFor="skill-category" className={ADMIN_LABEL_CLS}>
                 Catégorie
               </label>
               <select
+                id="skill-category"
                 value={form.category}
                 onChange={(e) =>
                   setForm({
@@ -128,7 +170,7 @@ export default function SkillModal({
                     category: e.target.value.toLowerCase().trim() as SkillCategoryType,
                   })
                 }
-                className="w-full px-3 py-2 rounded-lg bg-zinc-50 dark:bg-zinc-950 border border-zinc-300 dark:border-zinc-800 text-zinc-900 dark:text-zinc-100 text-xs focus:border-indigo-500 focus:outline-none"
+                className={ADMIN_INPUT_CLS}
               >
                 <option value="frontend">Frontend</option>
                 <option value="backend">Backend</option>
@@ -141,25 +183,27 @@ export default function SkillModal({
             </div>
 
             <div>
-              <label className="block text-xs font-mono text-zinc-700 dark:text-zinc-300 mb-1">
-                Nom Icône
+              <label htmlFor="skill-icon" className={ADMIN_LABEL_CLS}>
+                Nom icône
               </label>
               <input
+                id="skill-icon"
                 type="text"
                 value={form.icon}
                 onChange={(e) => setForm({ ...form, icon: e.target.value })}
-                placeholder="code, frontend..."
-                className="w-full px-3 py-2 rounded-lg bg-zinc-50 dark:bg-zinc-950 border border-zinc-300 dark:border-zinc-800 text-zinc-900 dark:text-zinc-100 text-xs focus:border-indigo-500 focus:outline-none"
+                placeholder="code, react..."
+                className={ADMIN_INPUT_CLS}
               />
             </div>
           </div>
 
-          <div className="grid grid-cols-2 gap-3">
+          <div className="grid grid-cols-2 gap-3 p-3 rounded-xl bg-paper border border-line">
             <div>
-              <label className="block text-xs font-mono text-zinc-700 dark:text-zinc-300 mb-1">
+              <label htmlFor="skill-order" className={ADMIN_LABEL_CLS}>
                 Ordre
               </label>
               <input
+                id="skill-order"
                 type="number"
                 value={form.display_order}
                 onChange={(e) =>
@@ -168,17 +212,17 @@ export default function SkillModal({
                     display_order: Number(e.target.value),
                   })
                 }
-                className="w-full px-3 py-2 rounded-lg bg-zinc-50 dark:bg-zinc-950 border border-zinc-300 dark:border-zinc-800 text-zinc-900 dark:text-zinc-100 text-xs focus:border-indigo-500 focus:outline-none"
+                className={`${ADMIN_INPUT_CLS} bg-surface font-mono`}
               />
             </div>
 
             <div className="flex items-center pt-5">
-              <label className="flex items-center gap-2 cursor-pointer text-xs font-mono text-zinc-700 dark:text-zinc-300">
+              <label className="flex items-center gap-2 cursor-pointer text-xs font-medium text-ink">
                 <input
                   type="checkbox"
                   checked={form.is_featured}
                   onChange={(e) => setForm({ ...form, is_featured: e.target.checked })}
-                  className="size-4 rounded accent-indigo-600"
+                  className="size-4 rounded accent-indigo cursor-pointer"
                 />
                 <span>À la une</span>
               </label>
@@ -189,7 +233,7 @@ export default function SkillModal({
             <LinkInsertControl
               label="Description (optionnelle)"
               htmlFor="skill-description"
-              labelClassName="text-xs font-mono text-zinc-700 dark:text-zinc-300"
+              labelClassName="text-xs font-medium text-ink"
               fieldRef={descriptionRef}
               value={form.description}
               onChange={(nextValue) =>
@@ -203,26 +247,30 @@ export default function SkillModal({
               value={form.description}
               onChange={(e) => setForm({ ...form, description: e.target.value })}
               placeholder="Brève description..."
-              className="w-full px-3 py-2 rounded-lg bg-zinc-50 dark:bg-zinc-950 border border-zinc-300 dark:border-zinc-800 text-zinc-900 dark:text-zinc-100 text-xs focus:border-indigo-500 focus:outline-none resize-y"
+              className={`${ADMIN_INPUT_CLS} resize-y`}
             />
           </div>
 
-          <div className="flex items-center justify-end gap-3 pt-4 border-t border-zinc-200 dark:border-zinc-800">
+          <div className="flex items-center justify-end gap-2.5 pt-4 border-t border-line">
             <button
               type="button"
-              onClick={onClose}
-              className="px-4 py-2 rounded-lg bg-zinc-100 dark:bg-zinc-900 hover:bg-zinc-200 dark:hover:bg-zinc-800 text-zinc-600 dark:text-zinc-400 text-xs font-mono cursor-pointer"
+              disabled={saving}
+              onClick={handleClose}
+              className={ADMIN_BTN_SECONDARY_CLS}
             >
               Annuler
             </button>
             <button
               type="submit"
-              className="px-5 py-2 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-mono font-semibold cursor-pointer shadow-md shadow-indigo-600/20"
+              disabled={saving}
+              className={ADMIN_BTN_PRIMARY_CLS}
             >
-              {editingSkill ? 'Enregistrer' : 'Ajouter'}
+              {saving ? 'Enregistrement...' : editingSkill ? 'Enregistrer' : 'Ajouter'}
             </button>
           </div>
         </form>
+
+        <FocusGuard onFocus={focusFirst} />
       </div>
     </div>
   )

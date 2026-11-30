@@ -181,3 +181,23 @@ export interface PollWithResults {
   voted_option_id?: string | null
   options: PollOptionResult[]
 }
+
+export type CredentialKind = 'degree' | 'certification' | 'training'
+
+export interface DbCredential {
+  id: string
+  kind: CredentialKind
+  title: string
+  issuer: string
+  issue_date: string
+  expiry_date?: string | null
+  credential_id?: string | null
+  verification_url?: string | null
+  document_url?: string | null
+  description?: string | null
+  skills: string[]
+  is_featured: boolean
+  display_order: number
+  created_at?: string
+  updated_at?: string
+}

@@ -7,6 +7,12 @@ interface ProtectedRouteProps {
   children?: ReactElement
 }
 
+/**
+ * Gardien de route pour l'espace d'administration :
+ * - Vérifie la session active Supabase et écoute en temps réel les changements d'état (`onAuthStateChange`).
+ * - Affiche un indicateur de chargement sobre pendant la vérification initiale.
+ * - Redirige immédiatement vers la racine `/` si l'utilisateur n'est pas authentifié.
+ */
 export default function ProtectedRoute({ children }: ProtectedRouteProps): ReactElement {
   const [session, setSession] = useState<Session | null>(null)
   const [loading, setLoading] = useState<boolean>(true)

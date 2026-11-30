@@ -1,9 +1,10 @@
-import { useState, useEffect, useCallback } from 'react'
+import { useState, useEffect, useCallback, useMemo } from 'react'
 import { portfolioService } from '../services/portfolioService'
 import type {
   DbProfile,
   DbProject,
   DbSkill,
+  DbCredential,
   ContactMessage,
   AnalyticsStats,
   AnalyticsRange,
@@ -70,6 +71,7 @@ export function useDashboardData() {
   const [uploadingBanner, setUploadingBanner] = useState<boolean>(false)
   const [announcements, setAnnouncements] = useState<AnnouncementWithComments[]>([])
   const [polls, setPolls] = useState<PollWithResults[]>([])
+  const [credentials, setCredentials] = useState<DbCredential[]>([])
 
   // Toast auto-dismiss
   useEffect(() => {
@@ -82,11 +84,24 @@ export function useDashboardData() {
     setToast({ type, text })
   }, [])
 
+  const dismissToast = useCallback(() => {
+    setToast(null)
+  }, [])
+
+  const pendingCommentsCount = useMemo(
+    () =>
+      announcements.reduce(
+        (sum, ann) => sum + ann.comments.filter((comment) => !comment.is_approved).length,
+        0
+      ),
+    [announcements]
+  )
+
   // Chargement global des données (hors changement de plage Analytics)
   const loadAllData = useCallback(async (): Promise<void> => {
     setLoading(true)
     try {
-      const [profData, projsData, sksData, msgsRes, annAdminRes, pollsDetailed] =
+      const [profData, projsData, sksData, msgsRes, annAdminRes, pollsDetailed, credsData] =
         await Promise.all([
           portfolioService.getProfile(),
           portfolioService.getProjects(),
@@ -94,6 +109,7 @@ export function useDashboardData() {
           portfolioService.getAdminMessages(),
           portfolioService.getAnnouncementsAdmin(),
           portfolioService.getPollsWithResultsDetailed(),
+          portfolioService.getCredentials(),
         ])
 
       if (profData) {
@@ -106,6 +122,7 @@ export function useDashboardData() {
       }
       setAnnouncements(annAdminRes.items)
       setPolls(pollsDetailed.polls)
+      setCredentials(credsData)
     } catch (err) {
       console.error('Error loading admin data:', err)
       showToast('error', 'Erreur lors du chargement des données.')
@@ -420,9 +437,6 @@ export function useDashboardData() {
 
   const deleteProject = useCallback(
     async (p: DbProject): Promise<boolean> => {
-      const confirmDel = window.confirm(`Supprimer définitivement le projet "${p.title}" ?`)
-      if (!confirmDel) return false
-
       const res = await portfolioService.deleteProject(p.id)
       if (res.ok) {
         showToast('success', 'Projet supprimé.')
@@ -494,9 +508,6 @@ export function useDashboardData() {
 
   const deleteSkill = useCallback(
     async (s: DbSkill): Promise<boolean> => {
-      const confirmDel = window.confirm(`Supprimer la compétence "${s.name}" ?`)
-      if (!confirmDel) return false
-
       const res = await portfolioService.deleteSkill(s.id)
       if (res.ok) {
         showToast('success', 'Compétence supprimée.')
@@ -534,11 +545,6 @@ export function useDashboardData() {
 
   const deleteMessage = useCallback(
     async (msg: ContactMessage): Promise<boolean> => {
-      const confirmDel = window.confirm(
-        `Supprimer définitivement le message de ${msg.name} ?`
-      )
-      if (!confirmDel) return false
-
       setMessages((prev) => prev.filter((m) => m.id !== msg.id))
       const res = await portfolioService.deleteMessage(msg.id)
       if (res.ok) {
@@ -593,8 +599,7 @@ export function useDashboardData() {
   )
 
   const deleteAnnouncement = useCallback(
-    async (id: string, title: string): Promise<boolean> => {
-      if (!window.confirm(`Supprimer définitivement l'annonce "${title}" ?`)) return false
+    async (id: string, _title?: string): Promise<boolean> => {
       const res = await portfolioService.deleteAnnouncement(id)
       if (res.ok) {
         setAnnouncements((prev) => prev.filter((a) => a.id !== id))
@@ -627,8 +632,35 @@ export function useDashboardData() {
     [showToast]
   )
 
+  const approveAllComments = useCallback(
+    async (announcementId: string): Promise<void> => {
+      const res = await portfolioService.approveAllPendingComments(announcementId)
+      if (res.ok) {
+        setAnnouncements((prev) =>
+          prev.map((a) =>
+            a.id === announcementId
+              ? {
+                  ...a,
+                  comments: a.comments.map((c) => ({ ...c, is_approved: true })),
+                }
+              : a
+          )
+        )
+        showToast(
+          'success',
+          res.count > 1
+            ? `${res.count} commentaires approuvés.`
+            : 'Commentaires en attente approuvés.'
+        )
+      } else {
+        showToast('error', res.error || 'Erreur approbation groupée.')
+      }
+    },
+    [showToast]
+  )
+
   const deleteAnnouncementComment = useCallback(
-    async (commentId: string): Promise<void> => {
+    async (commentId: string): Promise<boolean> => {
       const res = await portfolioService.deleteAnnouncementComment(commentId)
       if (res.ok) {
         setAnnouncements((prev) =>
@@ -638,8 +670,10 @@ export function useDashboardData() {
           }))
         )
         showToast('success', 'Commentaire supprimé.')
+        return true
       } else {
         showToast('error', res.error || 'Erreur suppression commentaire.')
+        return false
       }
     },
     [showToast]
@@ -650,7 +684,8 @@ export function useDashboardData() {
       const res = await portfolioService.createPoll(input)
       if (res.ok) {
         showToast('success', 'Sondage créé et publié.')
-        setPolls(await portfolioService.getPollsWithResults())
+        const detailed = await portfolioService.getPollsWithResultsDetailed()
+        setPolls(detailed.polls)
         return true
       }
       showToast('error', res.error || 'Erreur création sondage.')
@@ -673,8 +708,7 @@ export function useDashboardData() {
   )
 
   const deletePoll = useCallback(
-    async (pollId: string, question: string): Promise<boolean> => {
-      if (!window.confirm(`Supprimer le sondage "${question}" et ses votes ?`)) return false
+    async (pollId: string, _question?: string): Promise<boolean> => {
       const res = await portfolioService.deletePoll(pollId)
       if (res.ok) {
         setPolls((prev) => prev.filter((p) => p.id !== pollId))
@@ -687,16 +721,71 @@ export function useDashboardData() {
     [showToast]
   )
 
+  // ==========================================
+  // GESTION DES DIPLÔMES ET CERTIFICATIONS
+  // ==========================================
+  const saveCredential = useCallback(
+    async (
+      credentialData: Omit<DbCredential, 'id' | 'created_at' | 'updated_at'>,
+      editingId?: string
+    ): Promise<boolean> => {
+      if (editingId) {
+        const res = await portfolioService.updateCredential(editingId, credentialData)
+        if (res.ok) {
+          showToast('success', 'Document mis à jour avec succès.')
+          const updated = await portfolioService.getCredentials()
+          setCredentials(updated)
+          return true
+        } else {
+          showToast('error', res.error || 'Erreur lors de la modification.')
+          return false
+        }
+      } else {
+        const res = await portfolioService.createCredential(credentialData)
+        if (res.ok) {
+          showToast('success', 'Document ajouté avec succès.')
+          const updated = await portfolioService.getCredentials()
+          setCredentials(updated)
+          return true
+        } else {
+          showToast('error', res.error || 'Erreur lors de l’ajout.')
+          return false
+        }
+      }
+    },
+    [showToast]
+  )
+
+  const deleteCredential = useCallback(
+    async (cred: DbCredential): Promise<boolean> => {
+      const res = await portfolioService.deleteCredential(cred.id)
+      if (res.ok) {
+        if (cred.document_url) {
+          await portfolioService.deleteMedia(cred.document_url)
+        }
+        setCredentials((prev) => prev.filter((item) => item.id !== cred.id))
+        showToast('success', 'Document supprimé avec succès.')
+        return true
+      }
+      showToast('error', res.error || 'Erreur lors de la suppression.')
+      return false
+    },
+    [showToast]
+  )
+
   return {
     loading,
     toast,
     setToast,
+    dismissToast,
+    pendingCommentsCount,
     profile,
     projects,
     skills,
     messages,
     announcements,
     polls,
+    credentials,
     analytics,
     analyticsRange,
     setAnalyticsRange,
@@ -721,9 +810,12 @@ export function useDashboardData() {
     saveAnnouncement,
     deleteAnnouncement,
     toggleCommentApproval,
+    approveAllComments,
     deleteAnnouncementComment,
     createPoll,
     togglePollActive,
     deletePoll,
+    saveCredential,
+    deleteCredential,
   }
 }

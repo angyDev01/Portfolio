@@ -1,3 +1,9 @@
+/**
+ * Schémas de validation Zod & assainissement des entrées formulaires :
+ * - Garantit la conformité des messages directs, contacts email et commentaires communautaires.
+ * - Filtre les injections de scripts/HTML via `sanitizePlainText` et `sanitizeUserText`.
+ * - Bloque les liens non autorisés et prévient les attaques anti-spam.
+ */
 import { z } from 'zod'
 import { sanitizePlainText, sanitizeUserText, containsLink } from './urlSecurity'
 

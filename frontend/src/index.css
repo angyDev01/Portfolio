@@ -189,6 +189,14 @@ html.dark {
   .pb-safe {
     padding-bottom: max(1.5rem, env(safe-area-inset-bottom));
   }
+
+  /* Quadrillage architectural discret compatible thème clair et sombre */
+  .atelier-grid-bg {
+    background-image:
+      linear-gradient(to right, color-mix(in srgb, var(--line) 42%, transparent) 1px, transparent 1px),
+      linear-gradient(to bottom, color-mix(in srgb, var(--line) 42%, transparent) 1px, transparent 1px);
+    background-size: 48px 48px;
+  }
 }
 
 @keyframes sheetSlideUp {

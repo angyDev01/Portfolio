@@ -10,6 +10,7 @@ interface AnnouncementCommentsProps {
   allowComments: boolean
   commentsModerated?: boolean
   comments: DbAnnouncementComment[]
+  totalCount?: number
   loading: boolean
   hasMore: boolean
   onLoadMore: () => void
@@ -34,6 +35,7 @@ export default function AnnouncementComments({
   allowComments,
   commentsModerated = false,
   comments,
+  totalCount,
   loading,
   hasMore,
   onLoadMore,
@@ -113,7 +115,7 @@ export default function AnnouncementComments({
       <div className="flex flex-wrap items-center justify-between gap-2.5">
         <div className="flex flex-wrap items-center gap-2">
           <h4 className="text-xs font-semibold uppercase tracking-wider text-muted">
-            Commentaires ({comments.length})
+            Commentaires ({totalCount ?? comments.length})
           </h4>
           {allowComments && commentsModerated && (
             <span className="px-2 py-0.5 rounded-full text-[11px] bg-paper border border-line text-muted">
@@ -223,6 +225,7 @@ export default function AnnouncementComments({
             />
             <p className="mt-1 text-[11px] text-muted">
               Les liens ne sont pas autorisés dans les commentaires.
+              {commentsModerated && ' Ce commentaire sera publié après validation par l’administrateur.'}
             </p>
           </div>
 

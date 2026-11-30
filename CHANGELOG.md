@@ -4,6 +4,124 @@ Ce document consigne l'historique exhaustif des évolutions, correctifs, optimis
 
 ---
 
+## [2026-11-30] — Harmonisation Globale & Finitions « Atelier Éditorial »
+
+### 1. Fondations CSS & Composants Transversaux
+- **`frontend/src/index.css`** : ajout de la classe utilitaire `.atelier-grid-bg` (quadrillage architectural `48px × 48px` indexé sur `--line`, compatible clair/sombre).
+- **`frontend/src/components/BrowserFrame.tsx`** *(nouveau)* : cadre fenêtre navigateur minimal (`aspect-video`, barre supérieure à 3 pastilles, capsule URL monospace, contenu non rogné).
+- **`frontend/src/components/AvatarImage.tsx`** : remplacement des classes sombres fixes (`bg-zinc-800 border-zinc-700 text-zinc-300`) par les tokens `bg-surface-elevated border-line text-ink`.
+- **`frontend/src/components/ProjectCoverBadges.tsx`** : passage des badges `À la une` et `En cours` en pilules `rounded-full`.
+
+### 2. Cohérence Projets, Communauté, Navigation & Pages Utilitaires
+- **`ProjectCard.tsx` & `ProjectDetailModal.tsx`** : intégration de `<BrowserFrame />` sur les couvertures `feature`, `tile` et modale détaillée, pastilles technologies/catégorie en `rounded-full`.
+- **`AnnouncementCard.tsx` & `PollCard.tsx`** : badges `rounded-full`, pilule de statut `Sondage ouvert / clôturé` avec pastille émeraude, bordure interactive `hover:border-indigo/30`.
+- **`Navbar.tsx` & `AdminSidebar.tsx`** : ajout du monogramme signature `A.` (`bg-indigo text-indigo-fg`) devant l'identité `Angy.`.
+- **`AdminLoginPage.tsx` & `NotFoundPage.tsx`** : arrière-plan `.atelier-grid-bg`, monogramme `A.` et badge `Atelier · Administration` / pilule `Erreur 404`.
+
+### 3. Alignement Complet Parcours / Diplômes & Pages Légales
+- **`HomeCredentialsPreview.tsx`, `CredentialCard.tsx`, `CredentialsPage.tsx` & `CredentialDocumentModal.tsx`** :
+  - Suppression intégrale des classes inexistantes (`bg-paper-card`, `text-lagune`, `border-line-hover`, `font-display`, `scrollbar-none`, `animate-fade-in`).
+  - Adoption de `.section-rail` + `<SectionHeader />` sur l'accueil, barre d'onglets soulignés + champ de recherche aligné sur `/parcours`, et portail `createPortal` + `useFocusTrap` + *bottom-sheet* mobile pour la modale de justificatif.
+- **`LegalPageLayout.tsx`, `LegalNoticePage.tsx`, `PrivacyPolicyPage.tsx` & `TermsPage.tsx`** :
+  - Correction de l'espacement sous navbar (`pt-24 md:pt-36`), suppression du `<main>` imbriqué, onglets soulignés entre pages légales, remplacement de tous les `bg-paper-card` / `font-display` et mise à jour des polices citées (*Bricolage Grotesque*, *JetBrains Mono*).
+
+---
+
+## [2026-11-30] — Cartes d'Atelier 1200×630 & Studio de Partage Multi-Plateformes
+
+### 1. Génération Open Graph Dynamique Côté Serveur (`/api/og`) & Carte Statique
+- **Générateur Edge `@vercel/og@0.8.6`** (`frontend/api/_ogLayout.js`, `frontend/api/_ogLayout.d.ts`, `frontend/api/og.js`) :
+  - Rendu dynamique de cartes PNG **1200×630** au style « Atelier Éditorial » (`#0E1615` / `#16201F`, badges Indigo/Mango/Émeraude, chargement optionnel de *Bricolage Grotesque* avec repli instantané) pour 5 types de contenus : `profile`, `project`, `announcement`, `poll` et `credentials`.
+  - Protection des médias distants (`fetchSafeImageDataUrl` avec timeout `2500ms`, plafond `2,5 Mo`, filtrage MIME compatible Satori excluant AVIF/SVG) et requêtes Supabase REST sécurisées.
+- **Repli statique & balises racines** (`frontend/public/og-default.png`, `frontend/index.html`, `frontend/vercel.json`, `frontend/src/App.tsx`) :
+  - Carte statique PNG `1200×630` générée dans `public/og-default.png` (référencée par JSON-LD `Person.image` et les secours `/api/share`).
+  - Redirection de `og:image` et `twitter:image` dans `index.html` vers `https://portfolio-vs28.vercel.app/api/og?type=profile` (`1200×630`, `image/png`) à la place de l'icône PWA carrée `512×512`.
+  - Ajout de la route de partage `/s/parcours` (`vercel.json` + `ShareRedirect` dans `App.tsx`).
+
+### 2. Métadonnées Multi-Plateformes (`/api/share`)
+- **`frontend/api/share.js`** :
+  - Routage de toutes les balises `og:image`, `og:image:url`, `og:image:secure_url`, `twitter:image`, `itemprop="image"` et `thumbnailUrl` vers les cartes `/api/og?type=...&id=...` en `1200×630` PNG (`image/png`).
+  - Support du type `credentials` (`/s/parcours`), ajout de `<meta name="theme-color">` contextualisé pour les embeds Discord (`#8F9BFF`, `#F2C445`, `#34D399`), ajout de `twitter:site`, `twitter:creator`, `twitter:image:alt`, `article:published_time`, et troncature stricte des titres (`<= 70` car.) et descriptions (`<= 160` car.).
+
+### 3. Studio de Partage & Export PNG Haute Définition
+- **`frontend/src/utils/shareUtils.ts`** & **`frontend/src/utils/shareUtils.test.ts`** : ajout du type `credentials`, de `buildOgImageUrl`, de `buildPlatformShareText` (`whatsapp`, `linkedin`, `x`, `discord`), des générateurs d'intents LinkedIn / X / Facebook / Telegram et du suffixe `-carre.png`.
+- **`frontend/src/utils/shareCardCanvas.ts`** : ajout du format **Carré `1080×1080`**, quadrillage architectural discret, cadre fenêtre navigateur pour captures projets/actualités, double anneau portrait, panneaux dédiés sondage & justificatifs sur les 3 formats (`1200×630`, `1080×1080`, `1080×1920`).
+- **`frontend/src/components/ShareModal.tsx`**, **`frontend/src/components/ShareButton.tsx`** & **`frontend/src/pages/CredentialsPage.tsx`** : refonte en **Studio de partage** avec onglets de prévisualisation (*WhatsApp*, *LinkedIn*, *X*, *Discord*), 5 canaux de partage direct, copie du post adapté par plateforme, export PNG multi-formats et intégration de `ShareButton` sur `/parcours`.
+
+### 4. Tests Unitaires
+- Création de `frontend/src/utils/ogLayout.test.ts` (validation Satori Flex stricte sur les 5 types × 2 thèmes, filtrage MIME et troncature) et extension de `frontend/src/utils/shareUtils.test.ts`.
+
+---
+
+## [2026-11-30] — Refonte Interface Admin (« Atelier Éditorial ») & Fiabilisation Modération des Commentaires
+
+### 1. Enveloppe & Interface d'Administration (« Atelier Éditorial »)
+- **Shell dédié sans doublon** (`App.tsx`, `AdminSidebar.tsx`, `DashboardHeader.tsx`, `DashboardMobileNav.tsx`, `DashboardPage.tsx`, suppression de `DashboardTabsNav.tsx`) :
+  - Masquage de la `Navbar`, du `Footer` et de `BackToTop` sur l'ensemble de `/admin/*`, au profit d'une barre latérale fixe sur desktop (tiroir accessible sur tablette/mobile) avec bouton direct *Voir le site* et carte profil.
+  - Top bar contextuelle sticky avec titre dynamique de la section active, sélecteur rapide de disponibilité en 1 clic et accès unique à la messagerie.
+  - Barre mobile réduite de 7 à 5 emplacements confortables (`Aperçu`, `Projets`, `Communauté`, `Messages`, `Menu`).
+- **Sous-routes URL & Primitives partagées** (`adminRoutes.ts`, `adminRoutes.test.ts`, `AdminPrimitives.tsx`, `ConfirmDialog.tsx`, `useDashboardData.ts`) :
+  - Navigation persistée dans l'URL (`/admin`, `/admin/projets`, `/admin/competences`, `/admin/parcours`, `/admin/communaute`, `/admin/profil`) survivant au rechargement et à l'historique navigateur.
+  - Alignement intégral des couleurs et typographies sur les tokens du portfolio (`bg-paper`, `bg-surface`, `text-ink`, `text-muted`, `border-line`, `bg-indigo`, `Bricolage Grotesque` + `JetBrains Mono` en `tabular-nums` pour les métriques).
+  - Toast flottant accessible (`role="status"`) visible quel que soit le défilement et remplacement de tous les `window.confirm` par la modale accessible `ConfirmDialog`.
+- **Enrichissement des 6 onglets, de la Messagerie et des Modales** :
+  - `AnalyticsTab.tsx` : bande KPI unifiée à filets fins, bloc *À traiter en priorité & Accès rapides*, graphiques Recharts recalibrés sur les tokens clair/sombre.
+  - `ProjectsTab.tsx` : vignettes 16:9 des captures projets et indicateurs Démo / Code.
+  - `SkillsTab.tsx` : filtres générés dynamiquement depuis `ALL_SKILL_CATEGORIES` (ajout de `Mobile` et `Autre`) et rendu des logos réels via `<TechLogo />`.
+  - `CredentialsTab.tsx` : aperçu intégré des justificatifs PDF/image via `CredentialDocumentModal`.
+  - `ProfileTab.tsx` : disposition 2 colonnes desktop avec carte d'aperçu en direct sticky et détection des modifications non enregistrées (*dirty state*).
+  - `MessagesDrawer.tsx` : ajout du 3e filtre manquant *Lus* et piège de focus clavier `useFocusTrap`.
+  - `ProjectModal.tsx`, `SkillModal.tsx`, `CredentialModal.tsx`, `AnnouncementModal.tsx`, `PollModal.tsx`, `LinkInsertControl.tsx` : harmonisation visuelle et piège de focus clavier uniforme (`role="dialog"`, `useFocusTrap`, `Escape`).
+
+### 2. Audit & Correctifs de la Modération des Commentaires
+- **Unification SQL** (`backend/db/migration_fix_comment_moderation.sql`, `master_migration.sql`, `upgrade_existing_db.sql`) :
+  - Suppression des surcharges conflictuelles de `post_announcement_comment` (`VARCHAR` vs `TEXT`, `p_website` vs `p_website_honeypot`), définition d'une signature canonique unique `p_website TEXT DEFAULT NULL` avec `COALESCE(v_moderated, FALSE)` pour garantir `is_approved := NOT comments_moderated` et le retour `status: 'pending'`.
+- **Service & Filtrage strict** (`announcementService.ts`, `community.test.ts`) :
+  - Filtrage explicite `.eq('announcement_comments.is_approved', true)` dans `getAnnouncements()` et `.eq('is_approved', true)` dans `getAnnouncementComments()` (empêche l'admin connecté de voir des commentaires non approuvés côté public).
+  - Double compatibilité RPC (`p_website` puis retry automatique `p_website_honeypot` sur `PGRST202`), et repli direct respectant le honeypot, la fermeture et `comments_moderated`.
+  - Vérification explicite `.select('id')` sur `setCommentApproval` et `deleteAnnouncementComment` contre les refus RLS silencieux (0 ligne affectée), plus ajout de `approveAllPendingComments(announcementId)`.
+- **Interfaces Publique & Modération Admin** (`AnnouncementCard.tsx`, `AnnouncementComments.tsx`, `CommunityTab.tsx`) :
+  - Filtrage et resynchronisation exacte des compteurs publics + mention claire lorsque la modération préalable est active.
+  - Tri prioritaire (`sortModerationComments` : en attente en tête puis plus récents), filtres locaux *Tous / En attente / Approuvés* avec auto-repli, et bouton *Tout approuver* dans `CommunityTab`.
+
+---
+
+## [2026-11-30] — Diplômes & Certifications + Pages Légales & Pied de Page
+
+### 1. Module Diplômes, Certifications & Formations
+- **Base de données & Stockage Supabase** (`backend/db/migration_credentials.sql`, `backend/db/master_migration.sql`) :
+  - Création de la table `credentials` avec types stricts (`kind IN ('degree', 'certification', 'training')`), dates d'obtention et d'expiration, identifiant de vérification, URL externe, URL de document, tags de compétences (`skills text[]`), `is_featured` et ordre d'affichage.
+  - Politiques Row-Level Security (RLS) : lecture publique (`SELECT TO public USING (true)`), écritures sécurisées réservées à l'administrateur (`public.is_admin()`).
+  - Autorisation du type MIME `application/pdf` (5 Mo max) dans le bucket Supabase `portfolio` pour le téléversement direct des attestations et diplômes PDF.
+- **Service & Données** (`credentialService.ts`, `credentialService.test.ts`, `types/database.ts`, `cache.ts`, `portfolioService.ts`, `profileService.ts`) :
+  - Opérations CRUD avec invalidation automatique du cache mémoire `credentials`.
+  - Repli silencieux propre (`[]`) si la table n'est pas encore migrée pour préserver la disponibilité de la page publique.
+  - Helpers purs testés : tri des documents (`sortCredentials`), calcul de validité/expiration (`isCredentialExpired`), formatage textuel en français (`formatCredentialPeriod`), détection du type MIME (`getDocumentType`).
+  - Prise en charge de l'upload PDF (5 Mo) dans `profileService.uploadMedia(file, 'credentials')`.
+- **Espace Administrateur** (`CredentialsTab.tsx`, `CredentialModal.tsx`, `DashboardTabsNav.tsx`, `DashboardMobileNav.tsx`, `DashboardPage.tsx`) :
+  - Nouvel onglet d'administration **Parcours (n)** accessible depuis la barre desktop et la barre mobile fixe.
+  - Panneau `CredentialsTab` avec compteurs, filtres par type, recherche instantanée et actions rapides.
+  - Modale `CredentialModal` avec sélection de type, dates, upload direct de PDF ou image avec prévisualisation, saisie de compétences, et support des liens dans la description via `LinkInsertControl`.
+- **Pages & Composants Publics** (`CredentialsPage.tsx`, `CredentialCard.tsx`, `CredentialDocumentModal.tsx`, `HomeCredentialsPreview.tsx`, `HomePage.tsx`, `Navbar.tsx`, `App.tsx`) :
+  - Route `/parcours` avec filtres par type (*Tous*, *Diplômes*, *Certifications*, *Formations*), recherche textuelle et compteurs.
+  - Carte sobre `CredentialCard` avec badge de statut (*Expirée*, *Mise en avant*), chips de compétences, description avec `RichText` et actions (*Vérifier en ligne*, *Voir le justificatif*).
+  - Visionneuse interne `CredentialDocumentModal` avec prise en charge `iframe` pour les PDF et prévisualisation d'image, bouton de téléchargement direct et gestion du focus / Escape.
+  - Bloc d'aperçu `HomeCredentialsPreview` sur la page d'accueil (Top 3 des éléments mis en avant).
+  - Lien « Parcours » intégré dans la navigation principale `Navbar` avec préchargement (`prefetch: 'credentials'`).
+
+### 2. Pages Légales & Conformité RGPD
+- **Architecture centralisée** (`config/legal.ts`, `LegalPageLayout.tsx`) : Source unique pour les informations éditoriales, statuts, adresses de contact, hébergeurs (Vercel, Supabase) et date de mise à jour. Gabarit responsive avec fil d'Ariane, badges, navigation croisée et formulaire de contact direct par mailto.
+- **Mentions légales** (`/mentions-legales`, `LegalNoticePage.tsx`) : Identité de l'éditeur, directeur de la publication, coordonnées complètes des hébergeurs frontend (Vercel) et backend/base de données (Supabase), propriété intellectuelle et crédits.
+- **Politique de confidentialité** (`/confidentialite`, `PrivacyPolicyPage.tsx`) : Détail transparent des données collectées (formulaire de contact, commentaires, sondages anonymisés, analytics respectueux sans cookies publicitaires), durées de conservation, droits des utilisateurs et conformité aux standards ivoiriens (loi n° 2013-450) et internationaux (RGPD).
+- **Conditions d'utilisation** (`/conditions-utilisation`, `TermsPage.tsx`) : Modalités d'accès, règles de respect dans les interactions communautaires, modération, anti-spam et juridiction compétente.
+- **Pied de page & Formulaires** (`Footer.tsx`, `DirectMessageForm.tsx`, `App.tsx`) :
+  - Liens vers les 3 pages légales ajoutés dans la barre basse du `Footer` avec cibles tactiles conformes (≥ 44 px).
+  - Préservation intégrale du déclencheur secret d'accès admin (triple-clic / appui long de 2 secondes).
+  - Mention informative de consentement et lien vers la politique de confidentialité sous le formulaire de message direct.
+  - Référencement naturel & balises méta complètes configurées dans `ROUTE_SEO`.
+
+---
+
 ## [2026-11-28] — Liens Cliquables dans les Annonces, Projets & Contenus Admin
 
 ### Texte enrichi sécurisé & assistant d'insertion

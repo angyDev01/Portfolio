@@ -1,6 +1,6 @@
 # Portfolio — Yao Jean Angoa (Angy)
 
-Développeur **Full-Stack Web Junior** basé à Abidjan (Côte d'Ivoire), ouvert aux opportunités et collaborations en télétravail (remote).
+Développeur **Full-Stack Web Junior**, passionné par le code et ouvert aux opportunités et collaborations en télétravail (remote) comme en présentiel.
 
 🌐 **Site en ligne :** [angydev.me](https://angydev.me) · 📋 **Historique des évolutions :** [CHANGELOG.md](./CHANGELOG.md)
 

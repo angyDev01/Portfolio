@@ -1,3 +1,7 @@
+/**
+ * Utilitaires de cadrage vertical pour la bannière Hero (`#pos=top|center|bottom`) :
+ * Permet d'ajuster l'alignement visuel de l'image de bannière sans modifier le fichier image d'origine.
+ */
 export type BannerPosition = 'top' | 'center' | 'bottom'
 
 export const BANNER_OBJECT_POSITION_CLASS: Record<BannerPosition, string> = {

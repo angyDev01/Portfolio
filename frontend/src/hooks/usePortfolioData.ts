@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react'
 import { portfolioService } from '../services/portfolioService'
 import type {
   AnnouncementListItem,
+  DbCredential,
   DbProfile,
   DbProject,
   DbSkill,
@@ -45,6 +46,9 @@ export function useProfile(): { profile: DbProfile | null; loading: boolean } {
   return { profile, loading }
 }
 
+/**
+ * Récupère la liste des projets avec mise en cache mémoire.
+ */
 export function useProjects(): { projects: DbProject[]; loading: boolean } {
   const [projects, setProjects] = useState<DbProject[]>([])
   const [loading, setLoading] = useState(true)
@@ -65,6 +69,9 @@ export function useProjects(): { projects: DbProject[]; loading: boolean } {
   return { projects, loading }
 }
 
+/**
+ * Récupère les compétences techniques catégorisées et ordonnées.
+ */
 export function useSkills(): { skills: DbSkill[]; loading: boolean } {
   const [skills, setSkills] = useState<DbSkill[]>([])
   const [loading, setLoading] = useState(true)
@@ -85,6 +92,10 @@ export function useSkills(): { skills: DbSkill[]; loading: boolean } {
   return { skills, loading }
 }
 
+/**
+ * Récupère les actualités publiques avec décompte des commentaires approuvés.
+ * Fournit `refresh` pour recharger les données après interaction.
+ */
 export function useAnnouncements(): {
   announcements: AnnouncementListItem[]
   loading: boolean
@@ -115,6 +126,10 @@ export function useAnnouncements(): {
   return { announcements, loading, refresh }
 }
 
+/**
+ * Récupère les sondages communautaires actifs avec résultats calculés
+ * et statut de vote du visiteur actuel.
+ */
 export function usePolls(): {
   polls: PollWithResults[]
   loading: boolean
@@ -143,4 +158,38 @@ export function usePolls(): {
   }, [])
 
   return { polls, loading, refresh }
+}
+
+/**
+ * Récupère les diplômes et certifications professionnelles validées.
+ */
+export function useCredentials(): {
+  credentials: DbCredential[]
+  loading: boolean
+  refresh: () => Promise<void>
+} {
+  const [credentials, setCredentials] = useState<DbCredential[]>([])
+  const [loading, setLoading] = useState(true)
+
+  const refresh = useCallback(async () => {
+    portfolioService.invalidateCache('credentials')
+    const data = await portfolioService.getCredentials()
+    setCredentials(data)
+    setLoading(false)
+  }, [])
+
+  useEffect(() => {
+    let mounted = true
+    portfolioService.getCredentials().then((data) => {
+      if (mounted) {
+        setCredentials(data)
+        setLoading(false)
+      }
+    })
+    return () => {
+      mounted = false
+    }
+  }, [])
+
+  return { credentials, loading, refresh }
 }

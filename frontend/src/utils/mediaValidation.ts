@@ -46,3 +46,41 @@ export function validateImageFile(
   }
   return { ok: true, ext }
 }
+
+export const ALLOWED_CREDENTIAL_TYPES: Readonly<Record<string, string>> = {
+  ...ALLOWED_IMAGE_TYPES,
+  'application/pdf': 'pdf',
+}
+
+/**
+ * Valide un document de diplôme ou certificat (PDF ou image) avant téléversement.
+ */
+export function validateCredentialFile(
+  file: { type: string; size: number; name?: string },
+  maxBytes: number = MAX_IMAGE_BYTES
+): ImageValidationResult {
+  let ext = ALLOWED_CREDENTIAL_TYPES[(file.type || '').toLowerCase()]
+  if (!ext && file.name) {
+    const nameExt = file.name.split('.').pop()?.toLowerCase()
+    if (nameExt === 'pdf') ext = 'pdf'
+    else if (nameExt === 'jpg' || nameExt === 'jpeg') ext = 'jpg'
+    else if (nameExt === 'png') ext = 'png'
+    else if (nameExt === 'webp') ext = 'webp'
+    else if (nameExt === 'avif') ext = 'avif'
+  }
+
+  if (!ext) {
+    return {
+      ok: false,
+      error: 'Format non autorisé. Utilisez un document PDF ou une image JPG, PNG, WebP ou AVIF.',
+    }
+  }
+  if (file.size <= 0) {
+    return { ok: false, error: 'Le fichier est vide.' }
+  }
+  if (file.size > maxBytes) {
+    const maxMb = Math.round((maxBytes / (1024 * 1024)) * 10) / 10
+    return { ok: false, error: `Document trop volumineux (maximum ${maxMb} Mo).` }
+  }
+  return { ok: true, ext }
+}

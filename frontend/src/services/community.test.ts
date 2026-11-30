@@ -1,9 +1,27 @@
-import { describe, it, expect } from 'vitest'
+import { beforeEach, describe, it, expect, vi } from 'vitest'
+
+const { mockRpc, mockFrom } = vi.hoisted(() => ({
+  mockRpc: vi.fn(),
+  mockFrom: vi.fn(),
+}))
+
+vi.mock('../lib/supabase', () => ({
+  supabase: {
+    rpc: mockRpc,
+    from: mockFrom,
+  },
+}))
+
 import { computeOptionPercentage, isPollOpen, parseVoteResponse } from './pollService'
-import { parseCommentResponse } from './announcementService'
+import {
+  announcementService,
+  parseCommentResponse,
+  sortModerationComments,
+} from './announcementService'
 import { announcementCommentSchema, hasUnallowedLink } from '../utils/security'
 import { validateImageFile } from '../utils/mediaValidation'
 import { fromDatetimeLocalValue, toDatetimeLocalValue } from '../utils/dateTime'
+import type { DbAnnouncementComment } from '../types/database'
 
 describe('pollService helpers', () => {
   it('calcule correctement les pourcentages des options', () => {
@@ -47,7 +65,7 @@ describe('pollService helpers', () => {
   })
 })
 
-describe('announcementService parseCommentResponse', () => {
+describe('announcementService parseCommentResponse & sortModerationComments', () => {
   it('interprète correctement les statuts de réponse de modération et publication', () => {
     const mockComment = {
       id: 'c-1',
@@ -77,6 +95,200 @@ describe('announcementService parseCommentResponse', () => {
       status: 'invalid',
       comment: null,
     })
+  })
+
+  it('place les commentaires en attente en tête, puis trie du plus récent au plus ancien', () => {
+    const list: DbAnnouncementComment[] = [
+      {
+        id: 'approved-old',
+        announcement_id: 'a-1',
+        author_name: 'Claire',
+        content: 'Ancien approuvé',
+        is_approved: true,
+        created_at: '2026-11-01T10:00:00Z',
+      },
+      {
+        id: 'pending-old',
+        announcement_id: 'a-1',
+        author_name: 'Marc',
+        content: 'Ancien en attente',
+        is_approved: false,
+        created_at: '2026-11-02T10:00:00Z',
+      },
+      {
+        id: 'approved-new',
+        announcement_id: 'a-1',
+        author_name: 'Nadia',
+        content: 'Récent approuvé',
+        is_approved: true,
+        created_at: '2026-11-10T10:00:00Z',
+      },
+      {
+        id: 'pending-new',
+        announcement_id: 'a-1',
+        author_name: 'Tariq',
+        content: 'Récent en attente',
+        is_approved: false,
+        created_at: '2026-11-12T10:00:00Z',
+      },
+    ]
+
+    const sorted = sortModerationComments(list)
+    expect(sorted.map((c) => c.id)).toEqual([
+      'pending-new',
+      'pending-old',
+      'approved-new',
+      'approved-old',
+    ])
+  })
+})
+
+describe('announcementService modération des commentaires (RPC, filtres & RLS)', () => {
+  beforeEach(() => {
+    vi.clearAllMocks()
+  })
+
+  it('retente automatiquement avec p_website_honeypot si la base retourne PGRST202 et respecte le statut pending', async () => {
+    mockRpc
+      .mockResolvedValueOnce({
+        data: null,
+        error: { code: 'PGRST202', message: 'Could not find post_announcement_comment with p_website' },
+      })
+      .mockResolvedValueOnce({
+        data: { status: 'pending', comment: null },
+        error: null,
+      })
+
+    const res = await announcementService.addAnnouncementComment('ann-1', {
+      author_name: 'Aminata',
+      content: 'Très belle avancée sur le projet !',
+      website: '',
+    })
+
+    expect(mockRpc).toHaveBeenCalledTimes(2)
+    expect(mockRpc.mock.calls[0]?.[1]).toHaveProperty('p_website', '')
+    expect(mockRpc.mock.calls[1]?.[1]).toHaveProperty('p_website_honeypot', '')
+    expect(res.ok).toBe(true)
+    expect(res.status).toBe('pending')
+    expect(res.comment).toBeNull()
+  })
+
+  it('applique comments_moderated et rejette le honeypot dans le repli direct sans RPC', async () => {
+    mockRpc.mockResolvedValue({
+      data: null,
+      error: { code: 'PGRST202', message: 'Function post_announcement_comment not found' },
+    })
+
+    // 1. Honeypot rempli -> rejet sans insertion directe
+    const botRes = await announcementService.addAnnouncementComment('ann-1', {
+      author_name: 'Bot',
+      content: 'Message automatique valide',
+      website: 'https://bot-field.example',
+    })
+    expect(botRes.ok).toBe(false)
+    expect(botRes.status).toBe('link_rejected')
+    expect(mockFrom).not.toHaveBeenCalled()
+
+    // 2. Annonce modérée -> insertion avec is_approved: false et retour pending
+    const insertSingleMock = vi.fn().mockResolvedValue({
+      data: {
+        id: 'c-new',
+        announcement_id: 'ann-1',
+        author_name: 'Aminata',
+        content: 'Félicitations !',
+        is_approved: false,
+        created_at: '2026-11-30T00:00:00Z',
+      },
+      error: null,
+    })
+    const insertSelectMock = vi.fn().mockReturnValue({ single: insertSingleMock })
+    const insertMock = vi.fn().mockReturnValue({ select: insertSelectMock })
+
+    const maybeSingleMock = vi.fn().mockResolvedValue({
+      data: { allow_comments: true, is_published: true, comments_moderated: true },
+      error: null,
+    })
+    const eqAnnMock = vi.fn().mockReturnValue({ maybeSingle: maybeSingleMock })
+    const selectAnnMock = vi.fn().mockReturnValue({ eq: eqAnnMock })
+
+    mockFrom.mockImplementation((table: string) => {
+      if (table === 'announcements') return { select: selectAnnMock }
+      if (table === 'announcement_comments') return { insert: insertMock }
+      return {}
+    })
+
+    const res = await announcementService.addAnnouncementComment('ann-1', {
+      author_name: 'Aminata',
+      content: 'Félicitations !',
+      website: '',
+    })
+
+    expect(insertMock).toHaveBeenCalledWith([
+      expect.objectContaining({
+        announcement_id: 'ann-1',
+        is_approved: false,
+      }),
+    ])
+    expect(res.ok).toBe(true)
+    expect(res.status).toBe('pending')
+    expect(res.comment).toBeNull()
+  })
+
+  it('filtre explicitement is_approved=true dans getAnnouncementComments', async () => {
+    const eqMock = vi.fn()
+    const rangeMock = vi.fn().mockResolvedValue({ data: [], error: null })
+    const orderMock = vi.fn().mockReturnValue({ range: rangeMock })
+    const builder = { eq: eqMock, order: orderMock }
+    eqMock.mockReturnValue(builder)
+    const selectMock = vi.fn().mockReturnValue(builder)
+
+    mockFrom.mockReturnValue({ select: selectMock })
+
+    await announcementService.getAnnouncementComments('ann-1')
+
+    expect(eqMock).toHaveBeenCalledWith('announcement_id', 'ann-1')
+    expect(eqMock).toHaveBeenCalledWith('is_approved', true)
+  })
+
+  it('détecte un refus silencieux RLS (0 ligne affectée) lors de l’approbation ou suppression', async () => {
+    const updateSelectMock = vi.fn().mockResolvedValue({ data: [], error: null })
+    const updateEqMock = vi.fn().mockReturnValue({ select: updateSelectMock })
+    const updateMock = vi.fn().mockReturnValue({ eq: updateEqMock })
+
+    const deleteSelectMock = vi.fn().mockResolvedValue({ data: [], error: null })
+    const deleteEqMock = vi.fn().mockReturnValue({ select: deleteSelectMock })
+    const deleteMock = vi.fn().mockReturnValue({ eq: deleteEqMock })
+
+    mockFrom.mockReturnValue({
+      update: updateMock,
+      delete: deleteMock,
+    })
+
+    const approveRes = await announcementService.setCommentApproval('c-1', true)
+    expect(approveRes.ok).toBe(false)
+    expect(approveRes.error).toContain('refusée')
+
+    const deleteRes = await announcementService.deleteAnnouncementComment('c-1')
+    expect(deleteRes.ok).toBe(false)
+    expect(deleteRes.error).toContain('refusée')
+  })
+
+  it('approuve en masse tous les commentaires en attente via approveAllPendingComments', async () => {
+    const selectMock = vi.fn().mockResolvedValue({
+      data: [{ id: 'c-1' }, { id: 'c-2' }],
+      error: null,
+    })
+    const eqApprovedMock = vi.fn().mockReturnValue({ select: selectMock })
+    const eqAnnMock = vi.fn().mockReturnValue({ eq: eqApprovedMock })
+    const updateMock = vi.fn().mockReturnValue({ eq: eqAnnMock })
+
+    mockFrom.mockReturnValue({ update: updateMock })
+
+    const res = await announcementService.approveAllPendingComments('ann-1')
+    expect(res.ok).toBe(true)
+    expect(res.count).toBe(2)
+    expect(eqAnnMock).toHaveBeenCalledWith('announcement_id', 'ann-1')
+    expect(eqApprovedMock).toHaveBeenCalledWith('is_approved', false)
   })
 })
 

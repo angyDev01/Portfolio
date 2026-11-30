@@ -4,8 +4,14 @@ import {
   PWA_ICON_PATH,
   resolveShareImage,
   buildShareUrl,
+  buildOgImageUrl,
   buildWhatsAppText,
+  buildPlatformShareText,
   buildWhatsAppChatUrl,
+  buildLinkedInShareUrl,
+  buildXShareUrl,
+  buildFacebookShareUrl,
+  buildTelegramShareUrl,
   buildShareFilename,
   truncateShareExcerpt,
   stripUrlHash,
@@ -182,5 +188,68 @@ describe('shareUtils', () => {
     )
     expect(richWhatsApp).toContain('Accès direct sur Voir la démo.')
     expect(richWhatsApp).not.toContain('[Voir la démo]')
+  })
+
+  it('gère /s/parcours, /api/og, le format carré et les liens multi-plateformes', () => {
+    const origin = 'https://portfolio-vs28.vercel.app'
+    const credentialsItem: ShareItem = {
+      kind: 'credentials',
+      title: 'Diplômes & Certifications',
+      badge: '4 justificatifs',
+      description: 'Parcours académique et certifications délivrées par des organismes reconnus.',
+    }
+
+    expect(buildShareUrl(credentialsItem, origin)).toBe(`${origin}/s/parcours`)
+    expect(buildOgImageUrl(credentialsItem, origin)).toBe(`${origin}/api/og?type=credentials`)
+    expect(buildOgImageUrl(credentialsItem, origin, 'light')).toBe(
+      `${origin}/api/og?type=credentials&theme=light`
+    )
+
+    expect(
+      buildOgImageUrl({ kind: 'project', slug: 'omnipulse', title: 'OmniPulse' }, origin)
+    ).toBe(`${origin}/api/og?type=project&id=omnipulse`)
+
+    expect(
+      buildOgImageUrl(
+        { kind: 'announcement', id: 'abc-123', title: 'Sortie v2' },
+        origin
+      )
+    ).toBe(`${origin}/api/og?type=announcement&id=abc-123`)
+
+    expect(buildOgImageUrl({ kind: 'poll', id: 'poll-42', title: 'Sondage' }, origin)).toBe(
+      `${origin}/api/og?type=poll&id=poll-42`
+    )
+
+    expect(buildOgImageUrl({ kind: 'profile', title: 'Angy' }, origin)).toBe(
+      `${origin}/api/og?type=profile`
+    )
+
+    const shareUrl = buildShareUrl(credentialsItem, origin)
+    const linkedinText = buildPlatformShareText(credentialsItem, 'linkedin', shareUrl)
+    expect(linkedinText).toContain('Diplômes & Certifications')
+    expect(linkedinText).toContain('#FullStack')
+    expect(linkedinText).toContain(shareUrl)
+
+    const xText = buildPlatformShareText(credentialsItem, 'x', shareUrl)
+    expect(xText).toContain(shareUrl)
+    expect(xText).toContain('[4 justificatifs]')
+
+    const discordText = buildPlatformShareText(credentialsItem, 'discord', shareUrl)
+    expect(discordText).toContain('**Diplômes & Certifications**')
+
+    expect(buildLinkedInShareUrl(shareUrl)).toBe(
+      `https://www.linkedin.com/sharing/share-offsite/?url=${encodeURIComponent(shareUrl)}`
+    )
+    expect(buildXShareUrl('Mon post', shareUrl)).toBe(
+      `https://twitter.com/intent/tweet?text=Mon%20post&url=${encodeURIComponent(shareUrl)}`
+    )
+    expect(buildFacebookShareUrl(shareUrl)).toBe(
+      `https://www.facebook.com/sharer/sharer.php?u=${encodeURIComponent(shareUrl)}`
+    )
+    expect(buildTelegramShareUrl(shareUrl, 'Mon résumé')).toBe(
+      `https://t.me/share/url?url=${encodeURIComponent(shareUrl)}&text=Mon%20r%C3%A9sum%C3%A9`
+    )
+
+    expect(buildShareFilename(credentialsItem, 'square')).toBe('diplomes-certifications-carre.png')
   })
 })

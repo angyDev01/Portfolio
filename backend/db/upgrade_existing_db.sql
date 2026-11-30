@@ -343,12 +343,14 @@ $$;
 GRANT EXECUTE ON FUNCTION public.cast_poll_vote(UUID, UUID, TEXT) TO anon, authenticated;
 
 -- 5.3 Commentaire d'annonce : post_announcement_comment
+DROP FUNCTION IF EXISTS public.post_announcement_comment(UUID, VARCHAR, TEXT, VARCHAR, TEXT);
+DROP FUNCTION IF EXISTS public.post_announcement_comment(UUID, TEXT, TEXT, TEXT, TEXT);
 CREATE OR REPLACE FUNCTION public.post_announcement_comment(
   p_announcement_id UUID,
   p_author_name TEXT,
   p_content TEXT,
   p_visitor_id TEXT,
-  p_website_honeypot TEXT DEFAULT NULL
+  p_website TEXT DEFAULT NULL
 )
 RETURNS JSONB
 LANGUAGE plpgsql
@@ -360,20 +362,21 @@ DECLARE
   v_allow_comments BOOLEAN;
   v_is_published BOOLEAN;
   v_moderated BOOLEAN;
+  v_is_moderated BOOLEAN;
   v_recent_comments INT;
   v_clean_author TEXT;
   v_clean_content TEXT;
   v_new_comment announcement_comments%ROWTYPE;
 BEGIN
-  IF p_website_honeypot IS NOT NULL AND length(btrim(p_website_honeypot)) > 0 THEN
+  IF p_website IS NOT NULL AND length(btrim(p_website)) > 0 THEN
     RETURN jsonb_build_object('status', 'link_rejected', 'comment', NULL);
   END IF;
 
-  v_clean_author := regexp_replace(p_author_name, '[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F-\u009F]', '', 'g');
+  v_clean_author := regexp_replace(coalesce(p_author_name, ''), '[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F-\u009F]', '', 'g');
   v_clean_author := regexp_replace(v_clean_author, '\s+', ' ', 'g');
   v_clean_author := btrim(v_clean_author);
 
-  v_clean_content := regexp_replace(p_content, '[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F-\u009F]', '', 'g');
+  v_clean_content := regexp_replace(coalesce(p_content, ''), '[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F-\u009F]', '', 'g');
   v_clean_content := regexp_replace(v_clean_content, '[ \t]+', ' ', 'g');
   v_clean_content := regexp_replace(v_clean_content, '\n{3,}', E'\n\n', 'g');
   v_clean_content := btrim(v_clean_content);
@@ -392,9 +395,11 @@ BEGIN
     FROM announcements
    WHERE id = p_announcement_id;
 
-  IF NOT FOUND OR NOT v_is_published OR NOT v_allow_comments THEN
+  IF NOT FOUND OR NOT COALESCE(v_is_published, FALSE) OR NOT COALESCE(v_allow_comments, FALSE) THEN
     RETURN jsonb_build_object('status', 'closed', 'comment', NULL);
   END IF;
+
+  v_is_moderated := COALESCE(v_moderated, FALSE);
 
   IF p_visitor_id IS NOT NULL AND length(btrim(p_visitor_id)) >= 8 THEN
     v_hash := encode(extensions.digest(btrim(p_visitor_id) || p_announcement_id::text, 'sha256'), 'hex');
@@ -431,11 +436,11 @@ BEGIN
     v_clean_author,
     v_clean_content,
     v_hash,
-    NOT v_moderated
+    NOT v_is_moderated
   )
   RETURNING * INTO v_new_comment;
 
-  IF v_moderated THEN
+  IF v_is_moderated THEN
     RETURN jsonb_build_object('status', 'pending', 'comment', NULL);
   END IF;
 

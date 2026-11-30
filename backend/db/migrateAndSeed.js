@@ -1,3 +1,9 @@
+/**
+ * Script de déploiement et d'initialisation de la base PostgreSQL / Supabase :
+ * 1. Établit la connexion avec SSL vers l'instance distante (Supabase/Neon).
+ * 2. Exécute le schéma complet et idempotent (`master_migration.sql`).
+ * 3. Peuple les tables avec les données initiales du portfolio (profil, compétences, projets).
+ */
 import pg from 'pg'
 import dotenv from 'dotenv'
 import fs from 'fs'
@@ -60,10 +66,15 @@ async function runMigrationAndSeed() {
       "Développeur Full-Stack curieux et pragmatique, je conçois des interfaces web fluides et des architectures fiables avec React, TypeScript et Node.js.",
       "Développeur Full-Stack curieux et pragmatique, je conçois des interfaces web fluides et des architectures fiables avec React, TypeScript et Node.js.",
       JSON.stringify([
-        "Basé à Abidjan et ouvert au télétravail international, j'aime transformer des idées et des besoins métier en interfaces fluides, logiques et faciles à prendre en main.",
-        "Mon approche repose sur l'autonomie, la clarté du code et une collaboration sincère et bienveillante avec les équipes."
+        "Ouvert aux collaborations en présentiel comme en télétravail à l'international, je conçois des applications web complètes en reliant la rigueur du backend à la fluidité du frontend. Mon parcours de développeur Full-Stack s'est construit autour d'une conviction simple : c'est en réalisant des projets concrets de bout en bout qu'on progresse vraiment et qu'on maîtrise son métier.",
+        "Au quotidien, j'accorde une attention particulière à trois piliers : le clean code pour que chaque module reste lisible et maintenable dans le temps, l'ergonomie pour offrir des interfaces claires et réactives sur mobile comme sur ordinateur, et la sécurité dès la conception — de la modélisation PostgreSQL et des règles d'accès strictes (RLS) jusqu'à la validation des entrées côté client et serveur.",
+        "Curieux et pragmatique, j'aime apprendre en continu, tester ce que je livre et travailler dans la transparence avec des équipes ou porteurs de projets exigeants. Qu'il s'agisse de rejoindre une équipe technique en plein essor ou de donner vie à un nouveau produit web, je m'investis avec sérieux, écoute et envie de bien faire.",
       ]),
-      "Basé à Abidjan et ouvert au télétravail international, j'aime transformer des idées et des besoins métier en interfaces fluides, logiques et faciles à prendre en main. Mon approche repose sur l'autonomie, la clarté du code et une collaboration sincère.",
+      [
+        "Ouvert aux collaborations en présentiel comme en télétravail à l'international, je conçois des applications web complètes en reliant la rigueur du backend à la fluidité du frontend. Mon parcours de développeur Full-Stack s'est construit autour d'une conviction simple : c'est en réalisant des projets concrets de bout en bout qu'on progresse vraiment et qu'on maîtrise son métier.",
+        "Au quotidien, j'accorde une attention particulière à trois piliers : le clean code pour que chaque module reste lisible et maintenable dans le temps, l'ergonomie pour offrir des interfaces claires et réactives sur mobile comme sur ordinateur, et la sécurité dès la conception — de la modélisation PostgreSQL et des règles d'accès strictes (RLS) jusqu'à la validation des entrées côté client et serveur.",
+        "Curieux et pragmatique, j'aime apprendre en continu, tester ce que je livre et travailler dans la transparence avec des équipes ou porteurs de projets exigeants. Qu'il s'agisse de rejoindre une équipe technique en plein essor ou de donner vie à un nouveau produit web, je m'investis avec sérieux, écoute et envie de bien faire.",
+      ].join('\n\n'),
       "Abidjan, Côte d'Ivoire (Disponible en remote)",
       'angynewdev@gmail.com',
       '+225 07 20 64 65 26',

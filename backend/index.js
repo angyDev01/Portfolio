@@ -1,3 +1,9 @@
+/**
+ * Serveur API Express d'administration & passerelle PostgreSQL :
+ * - Fournit des routes REST complémentaires pour le profil, les projets, les compétences et les messages.
+ * - Authentification robuste à temps constant (`timingSafeEqual`) pour prévenir les attaques temporelles.
+ * - Validation stricte des données entrantes et limitation de taille de payload (`100kb`).
+ */
 import crypto from 'node:crypto'
 import pg from 'pg'
 import dotenv from 'dotenv'

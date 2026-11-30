@@ -124,6 +124,28 @@ CREATE TABLE IF NOT EXISTS page_views (
 
 CREATE INDEX IF NOT EXISTS idx_page_views_date ON page_views(view_date);
 
+-- 2.7 Table CREDENTIALS (Diplômes, certifications et formations continues)
+CREATE TABLE IF NOT EXISTS credentials (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  kind TEXT NOT NULL CHECK (kind IN ('degree', 'certification', 'training')),
+  title TEXT NOT NULL,
+  issuer TEXT NOT NULL,
+  issue_date DATE NOT NULL,
+  expiry_date DATE,
+  credential_id TEXT,
+  verification_url TEXT,
+  document_url TEXT,
+  description TEXT,
+  skills TEXT[] NOT NULL DEFAULT '{}',
+  is_featured BOOLEAN NOT NULL DEFAULT FALSE,
+  display_order INTEGER NOT NULL DEFAULT 0,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT timezone('utc'::text, now()),
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT timezone('utc'::text, now())
+);
+
+CREATE INDEX IF NOT EXISTS credentials_order_idx ON credentials(is_featured DESC, display_order ASC, issue_date DESC);
+CREATE INDEX IF NOT EXISTS credentials_kind_idx ON credentials(kind);
+
 -- ==============================================================================
 -- 3. TABLES COMMUNAUTÉ (ANNONCES & SONDAGES DURCIS)
 -- ==============================================================================
@@ -346,12 +368,14 @@ $$;
 GRANT EXECUTE ON FUNCTION public.cast_poll_vote(UUID, UUID, TEXT) TO anon, authenticated;
 
 -- 5.3 Envoi de commentaire (Honeypot, interdiction de liens, modération)
+DROP FUNCTION IF EXISTS public.post_announcement_comment(UUID, VARCHAR, TEXT, VARCHAR, TEXT);
+DROP FUNCTION IF EXISTS public.post_announcement_comment(UUID, TEXT, TEXT, TEXT, TEXT);
 CREATE OR REPLACE FUNCTION public.post_announcement_comment(
   p_announcement_id UUID,
   p_author_name TEXT,
   p_content TEXT,
   p_visitor_id TEXT,
-  p_website_honeypot TEXT DEFAULT NULL
+  p_website TEXT DEFAULT NULL
 )
 RETURNS JSONB
 LANGUAGE plpgsql
@@ -363,20 +387,21 @@ DECLARE
   v_allow_comments BOOLEAN;
   v_is_published BOOLEAN;
   v_moderated BOOLEAN;
+  v_is_moderated BOOLEAN;
   v_recent_comments INT;
   v_clean_author TEXT;
   v_clean_content TEXT;
   v_new_comment announcement_comments%ROWTYPE;
 BEGIN
-  IF p_website_honeypot IS NOT NULL AND length(btrim(p_website_honeypot)) > 0 THEN
+  IF p_website IS NOT NULL AND length(btrim(p_website)) > 0 THEN
     RETURN jsonb_build_object('status', 'link_rejected', 'comment', NULL);
   END IF;
 
-  v_clean_author := regexp_replace(p_author_name, '[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F-\u009F]', '', 'g');
+  v_clean_author := regexp_replace(coalesce(p_author_name, ''), '[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F-\u009F]', '', 'g');
   v_clean_author := regexp_replace(v_clean_author, '\s+', ' ', 'g');
   v_clean_author := btrim(v_clean_author);
 
-  v_clean_content := regexp_replace(p_content, '[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F-\u009F]', '', 'g');
+  v_clean_content := regexp_replace(coalesce(p_content, ''), '[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F-\u009F]', '', 'g');
   v_clean_content := regexp_replace(v_clean_content, '[ \t]+', ' ', 'g');
   v_clean_content := regexp_replace(v_clean_content, '\n{3,}', E'\n\n', 'g');
   v_clean_content := btrim(v_clean_content);
@@ -395,9 +420,11 @@ BEGIN
     FROM announcements
    WHERE id = p_announcement_id;
 
-  IF NOT FOUND OR NOT v_is_published OR NOT v_allow_comments THEN
+  IF NOT FOUND OR NOT COALESCE(v_is_published, FALSE) OR NOT COALESCE(v_allow_comments, FALSE) THEN
     RETURN jsonb_build_object('status', 'closed', 'comment', NULL);
   END IF;
+
+  v_is_moderated := COALESCE(v_moderated, FALSE);
 
   IF p_visitor_id IS NOT NULL AND length(btrim(p_visitor_id)) >= 8 THEN
     v_hash := encode(extensions.digest(btrim(p_visitor_id) || p_announcement_id::text, 'sha256'), 'hex');
@@ -434,11 +461,11 @@ BEGIN
     v_clean_author,
     v_clean_content,
     v_hash,
-    NOT v_moderated
+    NOT v_is_moderated
   )
   RETURNING * INTO v_new_comment;
 
-  IF v_moderated THEN
+  IF v_is_moderated THEN
     RETURN jsonb_build_object('status', 'pending', 'comment', NULL);
   END IF;
 
@@ -585,6 +612,7 @@ ALTER TABLE skills ENABLE ROW LEVEL SECURITY;
 ALTER TABLE project_skills ENABLE ROW LEVEL SECURITY;
 ALTER TABLE contact_messages ENABLE ROW LEVEL SECURITY;
 ALTER TABLE page_views ENABLE ROW LEVEL SECURITY;
+ALTER TABLE credentials ENABLE ROW LEVEL SECURITY;
 ALTER TABLE announcements ENABLE ROW LEVEL SECURITY;
 ALTER TABLE announcement_comments ENABLE ROW LEVEL SECURITY;
 ALTER TABLE polls ENABLE ROW LEVEL SECURITY;
@@ -646,6 +674,27 @@ CREATE POLICY "Public can view project_skills" ON project_skills FOR SELECT TO p
 DROP POLICY IF EXISTS "Authenticated admin can modify project_skills" ON project_skills;
 CREATE POLICY "Authenticated admin can modify project_skills" ON project_skills FOR ALL TO authenticated
 USING (public.is_admin()) WITH CHECK (public.is_admin());
+
+-- 6.4b Table CREDENTIALS (Diplômes & certifications)
+DROP POLICY IF EXISTS "Public can view credentials" ON credentials;
+CREATE POLICY "Public can view credentials" ON credentials FOR SELECT TO public
+USING (true);
+
+DROP POLICY IF EXISTS "Admin can insert credentials" ON credentials;
+CREATE POLICY "Admin can insert credentials" ON credentials FOR INSERT TO authenticated
+WITH CHECK (public.is_admin());
+
+DROP POLICY IF EXISTS "Admin can update credentials" ON credentials;
+CREATE POLICY "Admin can update credentials" ON credentials FOR UPDATE TO authenticated
+USING (public.is_admin())
+WITH CHECK (public.is_admin());
+
+DROP POLICY IF EXISTS "Admin can delete credentials" ON credentials;
+CREATE POLICY "Admin can delete credentials" ON credentials FOR DELETE TO authenticated
+USING (public.is_admin());
+
+GRANT SELECT ON credentials TO anon;
+GRANT SELECT, INSERT, UPDATE, DELETE ON credentials TO authenticated;
 
 -- 6.5 Table CONTACT_MESSAGES
 DROP POLICY IF EXISTS "Allow public insert on contact_messages" ON contact_messages;
@@ -765,12 +814,12 @@ VALUES (
   'portfolio',
   true,
   5242880, -- 5 Mo max
-  ARRAY['image/jpeg', 'image/png', 'image/webp', 'image/avif']
+  ARRAY['image/jpeg', 'image/png', 'image/webp', 'image/avif', 'application/pdf']
 )
 ON CONFLICT (id) DO UPDATE SET
   public = true,
   file_size_limit = 5242880,
-  allowed_mime_types = ARRAY['image/jpeg', 'image/png', 'image/webp', 'image/avif'];
+  allowed_mime_types = ARRAY['image/jpeg', 'image/png', 'image/webp', 'image/avif', 'application/pdf'];
 
 DROP POLICY IF EXISTS "Public Access" ON storage.objects;
 DROP POLICY IF EXISTS "Admin Read" ON storage.objects;

@@ -1,12 +1,19 @@
 import { useEffect, useRef, useState, type FormEvent, type ReactElement } from 'react'
 import Icon from '../Icon'
 import LinkInsertControl from './LinkInsertControl'
+import { FocusGuard, useFocusTrap } from '../../hooks/useFocusTrap'
 import {
   MAX_POLL_OPTIONS,
   MIN_POLL_OPTIONS,
   type CreatePollInput,
 } from '../../services/pollService'
 import { fromDatetimeLocalValue } from '../../utils/dateTime'
+import {
+  ADMIN_BTN_PRIMARY_CLS,
+  ADMIN_BTN_SECONDARY_CLS,
+  ADMIN_INPUT_CLS,
+  ADMIN_LABEL_CLS,
+} from './AdminPrimitives'
 
 interface PollModalProps {
   isOpen: boolean
@@ -26,7 +33,15 @@ export default function PollModal({
   const [closesAt, setClosesAt] = useState('')
   const [options, setOptions] = useState<string[]>(['', ''])
   const [formError, setFormError] = useState<string | null>(null)
+
+  const modalRef = useRef<HTMLDivElement | null>(null)
   const descriptionRef = useRef<HTMLTextAreaElement | null>(null)
+
+  const handleClose = (): void => {
+    if (!saving) onClose()
+  }
+
+  const { focusFirst, focusLast } = useFocusTrap(modalRef, isOpen, handleClose)
 
   useEffect(() => {
     if (!isOpen) return
@@ -36,17 +51,6 @@ export default function PollModal({
     setOptions(['', ''])
     setFormError(null)
   }, [isOpen])
-
-  useEffect(() => {
-    if (!isOpen) return
-    const handleKeyDown = (event: KeyboardEvent): void => {
-      if (event.key === 'Escape' && !saving) {
-        onClose()
-      }
-    }
-    window.addEventListener('keydown', handleKeyDown)
-    return () => window.removeEventListener('keydown', handleKeyDown)
-  }, [isOpen, saving, onClose])
 
   if (!isOpen) return null
 
@@ -94,38 +98,36 @@ export default function PollModal({
     }
   }
 
-  const inputCls =
-    'w-full px-3.5 py-2.5 rounded-xl bg-zinc-50 dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 text-sm text-zinc-900 dark:text-zinc-100 placeholder:text-zinc-400 focus:outline-none focus:border-indigo-500 transition-colors'
-  const labelCls = 'block text-xs font-medium text-zinc-700 dark:text-zinc-300 mb-1.5'
-
   return (
     <div
       role="dialog"
       aria-modal="true"
       aria-labelledby="poll-modal-title"
-      className="fixed inset-0 z-[80] flex items-center justify-center p-3 sm:p-6 bg-black/80 backdrop-blur-sm"
-      onClick={() => {
-        if (!saving) onClose()
-      }}
+      className="fixed inset-0 z-[80] flex items-end sm:items-center justify-center p-0 sm:p-6 bg-black/75 backdrop-blur-sm modal-backdrop-animate"
+      onClick={handleClose}
     >
       <div
-        className="relative w-full max-w-xl rounded-2xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-950 shadow-2xl max-h-[90vh] flex flex-col overflow-hidden"
+        ref={modalRef}
+        tabIndex={-1}
+        className="relative w-full max-w-xl rounded-t-2xl sm:rounded-2xl border border-line bg-surface shadow-2xl max-h-[92vh] sm:max-h-[90vh] flex flex-col overflow-hidden sheet-dialog-animate focus:outline-none"
         onClick={(event) => event.stopPropagation()}
       >
+        <FocusGuard onFocus={focusLast} />
+
         {/* Header sticky */}
-        <div className="shrink-0 flex items-center justify-between px-5 sm:px-6 py-4 border-b border-zinc-200 dark:border-zinc-800">
-          <div className="flex items-center gap-2.5">
-            <div className="p-2 rounded-lg bg-indigo-500/10 text-indigo-600 dark:text-indigo-400">
+        <div className="shrink-0 flex items-center justify-between px-5 sm:px-6 py-4 border-b border-line">
+          <div className="flex items-center gap-2.5 min-w-0">
+            <div className="p-2 rounded-lg bg-indigo/10 text-indigo shrink-0">
               <Icon name="analytics" className="size-4" />
             </div>
-            <div>
+            <div className="min-w-0">
               <h2
                 id="poll-modal-title"
-                className="text-base sm:text-lg font-bold text-zinc-900 dark:text-zinc-100"
+                className="text-base sm:text-lg font-semibold text-ink truncate"
               >
                 Nouveau sondage
               </h2>
-              <p className="text-xs text-zinc-500 dark:text-zinc-400">
+              <p className="text-xs text-muted truncate">
                 Collectez l’avis de vos visiteurs ({MIN_POLL_OPTIONS} à {MAX_POLL_OPTIONS} choix).
               </p>
             </div>
@@ -134,9 +136,9 @@ export default function PollModal({
           <button
             type="button"
             disabled={saving}
-            onClick={onClose}
+            onClick={handleClose}
             aria-label="Fermer la fenêtre"
-            className="p-2 rounded-lg text-zinc-500 hover:text-zinc-900 dark:hover:text-zinc-100 hover:bg-zinc-100 dark:hover:bg-zinc-900 transition-colors cursor-pointer disabled:opacity-50"
+            className="btn-tactile size-9 rounded-lg flex items-center justify-center text-muted hover:text-ink hover:bg-surface-elevated transition-colors cursor-pointer disabled:opacity-50"
           >
             <Icon name="close" className="size-4" />
           </button>
@@ -149,14 +151,14 @@ export default function PollModal({
           className="flex-1 overflow-y-auto p-5 sm:p-6 space-y-5"
         >
           {formError && (
-            <div className="px-3.5 py-2.5 rounded-xl bg-red-500/10 border border-red-500/30 text-xs text-red-600 dark:text-red-400">
+            <div className="px-3.5 py-2.5 rounded-xl bg-rose-500/10 border border-rose-500/25 text-xs text-rose-600 dark:text-rose-400">
               {formError}
             </div>
           )}
 
           <div>
-            <label htmlFor="poll-question" className={labelCls}>
-              Question <span className="text-red-500">*</span>
+            <label htmlFor="poll-question" className={ADMIN_LABEL_CLS}>
+              Question <span className="text-rose-500">*</span>
             </label>
             <input
               id="poll-question"
@@ -165,7 +167,7 @@ export default function PollModal({
               value={question}
               onChange={(event) => setQuestion(event.target.value)}
               placeholder="Ex. Quel sujet technique souhaitez-vous approfondir ?"
-              className={inputCls}
+              className={ADMIN_INPUT_CLS}
             />
           </div>
 
@@ -173,7 +175,7 @@ export default function PollModal({
             <LinkInsertControl
               label="Contexte (optionnel)"
               htmlFor="poll-description"
-              labelClassName="text-xs font-medium text-zinc-700 dark:text-zinc-300"
+              labelClassName="text-xs font-medium text-ink"
               fieldRef={descriptionRef}
               value={description}
               onChange={setDescription}
@@ -185,20 +187,20 @@ export default function PollModal({
               value={description}
               onChange={(event) => setDescription(event.target.value)}
               placeholder="Ajoutez quelques précisions pour aider au vote..."
-              className={`${inputCls} resize-y`}
+              className={`${ADMIN_INPUT_CLS} resize-y`}
             />
           </div>
 
           <div>
             <div className="flex items-center justify-between mb-2">
-              <span className="text-xs font-medium text-zinc-700 dark:text-zinc-300">
+              <span className="text-xs font-medium text-ink">
                 Options de réponse ({options.length}/{MAX_POLL_OPTIONS})
               </span>
               {options.length < MAX_POLL_OPTIONS && (
                 <button
                   type="button"
                   onClick={handleAddOption}
-                  className="inline-flex items-center gap-1 text-xs font-medium text-indigo-600 dark:text-indigo-400 hover:underline cursor-pointer"
+                  className="inline-flex items-center gap-1 text-xs font-medium text-indigo hover:underline cursor-pointer"
                 >
                   <Icon name="plus" className="size-3.5" />
                   <span>Ajouter un choix</span>
@@ -209,7 +211,7 @@ export default function PollModal({
             <div className="space-y-2.5">
               {options.map((opt, index) => (
                 <div key={index} className="flex items-center gap-2">
-                  <span className="text-xs font-mono text-zinc-400 w-5 text-right shrink-0">
+                  <span className="text-xs font-mono tabular-nums text-muted w-5 text-right shrink-0">
                     {index + 1}.
                   </span>
                   <input
@@ -219,14 +221,14 @@ export default function PollModal({
                     onChange={(event) => handleOptionChange(index, event.target.value)}
                     placeholder={`Option ${index + 1}`}
                     aria-label={`Option ${index + 1}`}
-                    className={inputCls}
+                    className={ADMIN_INPUT_CLS}
                   />
                   {options.length > MIN_POLL_OPTIONS && (
                     <button
                       type="button"
                       onClick={() => handleRemoveOption(index)}
                       aria-label={`Supprimer l’option ${index + 1}`}
-                      className="p-2 rounded-lg text-zinc-400 hover:text-red-500 hover:bg-red-500/10 transition-colors cursor-pointer shrink-0"
+                      className="p-2 rounded-lg text-muted hover:text-rose-600 hover:bg-rose-500/10 transition-colors cursor-pointer shrink-0"
                     >
                       <Icon name="trash" className="size-4" />
                     </button>
@@ -237,7 +239,7 @@ export default function PollModal({
           </div>
 
           <div>
-            <label htmlFor="poll-closes-at" className={labelCls}>
+            <label htmlFor="poll-closes-at" className={ADMIN_LABEL_CLS}>
               Date de clôture automatique (optionnel)
             </label>
             <input
@@ -245,18 +247,18 @@ export default function PollModal({
               type="datetime-local"
               value={closesAt}
               onChange={(event) => setClosesAt(event.target.value)}
-              className={inputCls}
+              className={ADMIN_INPUT_CLS}
             />
           </div>
         </form>
 
         {/* Footer sticky */}
-        <div className="shrink-0 flex items-center justify-end gap-3 px-5 sm:px-6 py-4 border-t border-zinc-200 dark:border-zinc-800 bg-zinc-50/80 dark:bg-zinc-900/60">
+        <div className="shrink-0 flex items-center justify-end gap-2.5 px-5 sm:px-6 py-4 border-t border-line bg-paper/60">
           <button
             type="button"
             disabled={saving}
-            onClick={onClose}
-            className="px-4 py-2 rounded-xl border border-zinc-200 dark:border-zinc-800 text-sm font-medium text-zinc-700 dark:text-zinc-300 hover:bg-zinc-100 dark:hover:bg-zinc-800 transition-colors cursor-pointer disabled:opacity-50"
+            onClick={handleClose}
+            className={ADMIN_BTN_SECONDARY_CLS}
           >
             Annuler
           </button>
@@ -264,11 +266,13 @@ export default function PollModal({
             type="submit"
             form="poll-modal-form"
             disabled={saving}
-            className="inline-flex items-center gap-2 px-5 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-semibold shadow-sm transition-colors cursor-pointer disabled:opacity-60"
+            className={ADMIN_BTN_PRIMARY_CLS}
           >
             {saving ? 'Publication...' : 'Publier le sondage'}
           </button>
         </div>
+
+        <FocusGuard onFocus={focusFirst} />
       </div>
     </div>
   )

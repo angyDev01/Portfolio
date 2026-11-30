@@ -1,7 +1,7 @@
 import { supabase } from '../lib/supabase'
 import type { DbProfile } from '../types/database'
 import { portfolioCache, invalidateCache } from './cache'
-import { validateImageFile } from '../utils/mediaValidation'
+import { validateImageFile, validateCredentialFile } from '../utils/mediaValidation'
 
 export const profileService = {
   async getProfile(): Promise<DbProfile | null> {
@@ -91,21 +91,26 @@ export const profileService = {
    */
   async uploadMedia(
     file: File,
-    folder: 'avatars' | 'projects' | 'banners' | 'announcements' = 'avatars'
+    folder: 'avatars' | 'projects' | 'banners' | 'announcements' | 'credentials' = 'avatars'
   ): Promise<{ ok: boolean; url?: string; error?: string }> {
     try {
-      const validation = validateImageFile(file)
+      const validation =
+        folder === 'credentials' ? validateCredentialFile(file) : validateImageFile(file)
       if (!validation.ok) {
         return { ok: false, error: validation.error }
       }
       const fileExt = validation.ext
       const timestamp = Date.now()
       const rand = Math.random().toString(36).substring(2, 7)
-      const prefixMap: Record<'avatars' | 'projects' | 'banners' | 'announcements', string> = {
+      const prefixMap: Record<
+        'avatars' | 'projects' | 'banners' | 'announcements' | 'credentials',
+        string
+      > = {
         avatars: 'avatar',
         projects: 'project',
         banners: 'banner',
         announcements: 'announcement',
+        credentials: 'credential',
       }
       const filePath = `${folder}/${prefixMap[folder]}-${timestamp}-${rand}.${fileExt}`
 

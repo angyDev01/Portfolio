@@ -37,6 +37,13 @@ import {
   Share2,
   Download,
   Link2,
+  GraduationCap,
+  FileText,
+  Scale,
+  Search,
+  ChevronRight,
+  PanelLeft,
+  CheckCheck,
   type LucideIcon,
 } from 'lucide-react'
 
@@ -79,6 +86,14 @@ export type IconName =
   | 'share'
   | 'download'
   | 'link'
+  | 'graduationCap'
+  | 'award'
+  | 'fileText'
+  | 'scale'
+  | 'search'
+  | 'chevronRight'
+  | 'panelLeft'
+  | 'checkCheck'
 
 type CustomIcon = (props: SVGProps<SVGSVGElement>) => ReactElement
 
@@ -136,6 +151,14 @@ const ICON_MAP: Record<IconName, LucideIcon | CustomIcon> = {
   share: Share2,
   download: Download,
   link: Link2,
+  graduationCap: GraduationCap,
+  award: Award,
+  fileText: FileText,
+  scale: Scale,
+  search: Search,
+  chevronRight: ChevronRight,
+  panelLeft: PanelLeft,
+  checkCheck: CheckCheck,
 }
 
 interface IconProps {

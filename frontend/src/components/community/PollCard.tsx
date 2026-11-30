@@ -63,12 +63,12 @@ export default function PollCard({ poll, headingLevel = 'h3', onVoted }: PollCar
   }
 
   return (
-    <article className="rounded-xl bg-surface border border-line p-6 transition-colors space-y-4">
+    <article className="rounded-xl bg-surface border border-line hover:border-indigo/30 p-6 transition-colors space-y-4">
       <div className="flex items-start justify-between gap-3">
-        <div className="space-y-1">
-          <span className="inline-flex items-center gap-1.5 text-[11px] font-medium text-indigo">
+        <div className="space-y-1.5">
+          <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full border border-line bg-paper text-[11px] font-medium text-ink">
             <span
-              className={`size-2 rounded-full ${open ? 'bg-mango' : 'bg-muted/50'}`}
+              className={`size-2 rounded-full ${open ? 'bg-emerald-500' : 'bg-muted/50'}`}
               aria-hidden="true"
             />
             {open ? 'Sondage ouvert' : 'Sondage clôturé'}

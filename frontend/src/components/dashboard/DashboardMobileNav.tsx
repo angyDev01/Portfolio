@@ -1,108 +1,103 @@
 import type { ReactElement } from 'react'
 import Icon from '../Icon'
-import type { AdminTab } from './DashboardTabsNav'
+import type { AdminTab } from './adminRoutes'
 
 interface DashboardMobileNavProps {
   activeTab: AdminTab
   setActiveTab: (tab: AdminTab) => void
   unreadMessagesCount: number
+  pendingCommentsCount: number
   onOpenMessages: () => void
+  onOpenMenu: () => void
 }
 
 export default function DashboardMobileNav({
   activeTab,
   setActiveTab,
   unreadMessagesCount,
+  pendingCommentsCount,
   onOpenMessages,
+  onOpenMenu,
 }: DashboardMobileNavProps): ReactElement {
+  const isSecondaryActive =
+    activeTab === 'skills' || activeTab === 'credentials' || activeTab === 'profile'
+
   return (
     <nav
       aria-label="Navigation mobile d'administration"
-      className="fixed bottom-0 inset-x-0 z-40 md:hidden bg-white/95 dark:bg-zinc-950/95 backdrop-blur-md border-t border-zinc-200 dark:border-zinc-800 flex justify-around items-center py-2 px-2 shadow-lg transition-colors"
+      className="fixed bottom-0 inset-x-0 z-40 md:hidden bg-surface/95 backdrop-blur-md border-t border-line grid grid-cols-5 items-stretch pb-safe shadow-lg transition-colors"
     >
-      {/* 1. Dashboard / Stats */}
+      {/* 1. Aperçu */}
       <button
         type="button"
         onClick={() => setActiveTab('analytics')}
-        className={`flex flex-col items-center gap-1 py-1 px-3 rounded-lg text-[10px] font-mono transition-colors cursor-pointer ${
-          activeTab === 'analytics'
-            ? 'text-indigo-600 dark:text-indigo-400 font-bold'
-            : 'text-zinc-500 dark:text-zinc-400'
+        aria-current={activeTab === 'analytics' ? 'page' : undefined}
+        className={`flex flex-col items-center justify-center gap-1 min-h-[56px] px-1 text-[11px] font-medium transition-colors cursor-pointer ${
+          activeTab === 'analytics' ? 'text-indigo font-semibold' : 'text-muted'
         }`}
       >
         <Icon name="analytics" className="size-4.5" />
-        <span>Dashboard</span>
+        <span>Aperçu</span>
       </button>
 
       {/* 2. Projets */}
       <button
         type="button"
         onClick={() => setActiveTab('projects')}
-        className={`flex flex-col items-center gap-1 py-1 px-3 rounded-lg text-[10px] font-mono transition-colors cursor-pointer ${
-          activeTab === 'projects'
-            ? 'text-indigo-600 dark:text-indigo-400 font-bold'
-            : 'text-zinc-500 dark:text-zinc-400'
+        aria-current={activeTab === 'projects' ? 'page' : undefined}
+        className={`flex flex-col items-center justify-center gap-1 min-h-[56px] px-1 text-[11px] font-medium transition-colors cursor-pointer ${
+          activeTab === 'projects' ? 'text-indigo font-semibold' : 'text-muted'
         }`}
       >
         <Icon name="projects" className="size-4.5" />
         <span>Projets</span>
       </button>
 
-      {/* 3. Compétences */}
-      <button
-        type="button"
-        onClick={() => setActiveTab('skills')}
-        className={`flex flex-col items-center gap-1 py-1 px-3 rounded-lg text-[10px] font-mono transition-colors cursor-pointer ${
-          activeTab === 'skills'
-            ? 'text-indigo-600 dark:text-indigo-400 font-bold'
-            : 'text-zinc-500 dark:text-zinc-400'
-        }`}
-      >
-        <Icon name="skills" className="size-4.5" />
-        <span>Skills</span>
-      </button>
-
-      {/* 3b. Annonces */}
+      {/* 3. Communauté */}
       <button
         type="button"
         onClick={() => setActiveTab('community')}
-        className={`flex flex-col items-center gap-1 py-1 px-2.5 rounded-lg text-[10px] font-mono transition-colors cursor-pointer ${
-          activeTab === 'community'
-            ? 'text-indigo-600 dark:text-indigo-400 font-bold'
-            : 'text-zinc-500 dark:text-zinc-400'
+        aria-current={activeTab === 'community' ? 'page' : undefined}
+        className={`relative flex flex-col items-center justify-center gap-1 min-h-[56px] px-1 text-[11px] font-medium transition-colors cursor-pointer ${
+          activeTab === 'community' ? 'text-indigo font-semibold' : 'text-muted'
         }`}
       >
-        <Icon name="megaphone" className="size-4.5" />
-        <span>Annonces</span>
+        <div className="relative">
+          <Icon name="megaphone" className="size-4.5" />
+          {pendingCommentsCount > 0 && (
+            <span className="absolute -top-1 -right-1.5 size-2 rounded-full bg-amber-500" />
+          )}
+        </div>
+        <span>Communauté</span>
       </button>
 
-      {/* 4. Messages (Drawer) */}
+      {/* 4. Messages */}
       <button
         type="button"
         onClick={onOpenMessages}
-        className="relative flex flex-col items-center gap-1 py-1 px-3 rounded-lg text-[10px] font-mono text-zinc-500 dark:text-zinc-400 transition-colors cursor-pointer"
+        className="relative flex flex-col items-center justify-center gap-1 min-h-[56px] px-1 text-[11px] font-medium text-muted transition-colors cursor-pointer"
       >
         <div className="relative">
           <Icon name="messageSquare" className="size-4.5" />
           {unreadMessagesCount > 0 && (
-            <span className="absolute -top-1 -right-1 size-2 rounded-full bg-rose-500 animate-pulse" />
+            <span className="absolute -top-1 -right-1.5 min-w-[16px] h-[16px] px-1 rounded-full bg-rose-500 text-white text-[9px] font-mono tabular-nums font-bold flex items-center justify-center">
+              {unreadMessagesCount > 9 ? '9+' : unreadMessagesCount}
+            </span>
           )}
         </div>
         <span>Messages</span>
       </button>
 
-      {/* 5. Profil */}
+      {/* 5. Menu complet (tiroir) */}
       <button
         type="button"
-        onClick={() => setActiveTab('profile')}
-        className={`flex flex-col items-center gap-1 py-1 px-3 rounded-lg text-[10px] font-mono transition-colors cursor-pointer ${
-          activeTab === 'profile'
-            ? 'text-indigo-600 dark:text-indigo-400 font-bold'
-            : 'text-zinc-500 dark:text-zinc-400'
+        onClick={onOpenMenu}
+        className={`flex flex-col items-center justify-center gap-1 min-h-[56px] px-1 text-[11px] font-medium transition-colors cursor-pointer ${
+          isSecondaryActive ? 'text-indigo font-semibold' : 'text-muted'
         }`}
       >
-        <Icon name="user" className="size-4.5" />
-        <span>Profil</span>
+        <Icon name="menu" className="size-4.5" />
+        <span>Menu</span>
       </button>
     </nav>
   )

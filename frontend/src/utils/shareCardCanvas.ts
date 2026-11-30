@@ -7,47 +7,72 @@ import {
 import { stripRichLinks } from './richText'
 import { isSafeUrl } from './urlSecurity'
 
-export type ShareCardFormat = 'status' | 'card'
+export type ShareCardFormat = 'status' | 'card' | 'square'
 export type ShareCardTheme = 'dark' | 'light'
 
 interface CardPalette {
   paper: string
+  paperAlt: string
   surface: string
+  surfaceSoft: string
   ink: string
   muted: string
   line: string
+  lineStrong: string
   indigo: string
   indigoFg: string
   mango: string
   mangoFg: string
+  emerald: string
+  emeraldFg: string
+  dotRed: string
+  dotYellow: string
+  dotGreen: string
 }
 
 const PALETTES: Record<ShareCardTheme, CardPalette> = {
   dark: {
     paper: '#0E1615',
+    paperAlt: '#111B1A',
     surface: '#16201F',
+    surfaceSoft: '#1D2927',
     ink: '#E3E9E6',
     muted: '#93A39F',
     line: '#24302E',
+    lineStrong: '#344542',
     indigo: '#8F9BFF',
     indigoFg: '#0E1615',
     mango: '#F2C445',
     mangoFg: '#16211F',
+    emerald: '#34D399',
+    emeraldFg: '#0E1615',
+    dotRed: '#F87171',
+    dotYellow: '#FBBF24',
+    dotGreen: '#34D399',
   },
   light: {
-    paper: '#F4F6F3',
+    paper: '#F4F3EF',
+    paperAlt: '#ECEAE3',
     surface: '#FFFFFF',
+    surfaceSoft: '#EFECE4',
     ink: '#16211F',
     muted: '#5B6B67',
     line: '#D9E0DC',
-    indigo: '#2E3A9A',
+    lineStrong: '#BFC9C4',
+    indigo: '#4F5BD5',
     indigoFg: '#FFFFFF',
     mango: '#E9B323',
     mangoFg: '#16211F',
+    emerald: '#059669',
+    emeraldFg: '#FFFFFF',
+    dotRed: '#EF4444',
+    dotYellow: '#F59E0B',
+    dotGreen: '#10B981',
   },
 }
 
-const FONT_STACK = "'Bricolage Grotesque', 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif"
+const FONT_STACK =
+  "'Bricolage Grotesque', 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif"
 
 function withCorsParam(url: string): string {
   if (!/^https?:\/\//i.test(url)) return url
@@ -106,22 +131,6 @@ function drawRoundedRect(
   ctx.arcTo(x, y + h, x, y, radius)
   ctx.arcTo(x, y, x + w, y, radius)
   ctx.closePath()
-}
-
-function drawImageContain(
-  ctx: CanvasRenderingContext2D,
-  img: HTMLImageElement,
-  x: number,
-  y: number,
-  w: number,
-  h: number
-): void {
-  const ratio = Math.min(w / img.naturalWidth, h / img.naturalHeight)
-  const drawW = img.naturalWidth * ratio
-  const drawH = img.naturalHeight * ratio
-  const offsetX = x + (w - drawW) / 2
-  const offsetY = y + (h - drawH) / 2
-  ctx.drawImage(img, offsetX, offsetY, drawW, drawH)
 }
 
 function drawImageCover(
@@ -239,7 +248,7 @@ function drawBadge(
   const textWidth = ctx.measureText(label).width
   const width = textWidth + padX * 2
 
-  drawRoundedRect(ctx, x, y, width, height, 10)
+  drawRoundedRect(ctx, x, y, width, height, height / 2)
   ctx.fillStyle = bg
   ctx.fill()
 
@@ -252,6 +261,383 @@ function drawBadge(
 
 function formatDisplayUrl(shareUrl: string): string {
   return shareUrl.replace(/^https?:\/\//i, '').replace(/\/+$/, '')
+}
+
+function getKindAccent(palette: CardPalette, kind: ShareItem['kind']): { color: string; fg: string } {
+  if (kind === 'announcement') return { color: palette.mango, fg: palette.mangoFg }
+  if (kind === 'poll') return { color: palette.emerald, fg: palette.emeraldFg }
+  return { color: palette.indigo, fg: palette.indigoFg }
+}
+
+/**
+ * Quadrillage architectural discret en arrière-plan de la carte Atelier.
+ */
+function drawAtelierGrid(
+  ctx: CanvasRenderingContext2D,
+  width: number,
+  height: number,
+  palette: CardPalette
+): void {
+  const step = 48
+  ctx.save()
+  ctx.strokeStyle = palette.line
+  ctx.globalAlpha = 0.28
+  ctx.lineWidth = 1
+
+  for (let x = step; x < width; x += step) {
+    ctx.beginPath()
+    ctx.moveTo(x, 0)
+    ctx.lineTo(x, height)
+    ctx.stroke()
+  }
+  for (let y = step; y < height; y += step) {
+    ctx.beginPath()
+    ctx.moveTo(0, y)
+    ctx.lineTo(width, y)
+    ctx.stroke()
+  }
+  ctx.restore()
+}
+
+/**
+ * Cadre fenêtre navigateur réaliste pour captures de projets & actualités.
+ */
+function drawBrowserWindowFrame(
+  ctx: CanvasRenderingContext2D,
+  x: number,
+  y: number,
+  w: number,
+  h: number,
+  palette: CardPalette,
+  urlText: string,
+  img: HTMLImageElement | null,
+  isFallback: boolean,
+  fallbackTitle: string
+): void {
+  const barH = 38
+  ctx.save()
+  drawRoundedRect(ctx, x, y, w, h, 20)
+  ctx.fillStyle = palette.surface
+  ctx.fill()
+  ctx.lineWidth = 2
+  ctx.strokeStyle = palette.lineStrong
+  ctx.stroke()
+  ctx.clip()
+
+  // Barre titre fenêtre
+  ctx.fillStyle = palette.surfaceSoft
+  ctx.fillRect(x, y, w, barH)
+
+  ctx.strokeStyle = palette.line
+  ctx.lineWidth = 1
+  ctx.beginPath()
+  ctx.moveTo(x, y + barH)
+  ctx.lineTo(x + w, y + barH)
+  ctx.stroke()
+
+  const dots = [palette.dotRed, palette.dotYellow, palette.dotGreen]
+  dots.forEach((dotColor, idx) => {
+    ctx.beginPath()
+    ctx.arc(x + 20 + idx * 18, y + barH / 2, 5.5, 0, Math.PI * 2)
+    ctx.fillStyle = dotColor
+    ctx.fill()
+  })
+
+  // Capsule URL centrée
+  const pillW = Math.min(w - 130, 260)
+  const pillX = x + (w - pillW) / 2
+  const pillY = y + 8
+  drawRoundedRect(ctx, pillX, pillY, pillW, barH - 16, 11)
+  ctx.fillStyle = palette.paper
+  ctx.fill()
+
+  ctx.font = `500 12px ${FONT_STACK}`
+  ctx.fillStyle = palette.muted
+  ctx.textBaseline = 'middle'
+  const cleanHost = wrapTextLines(ctx, urlText, pillW - 18, 1)[0] || urlText
+  const hostW = ctx.measureText(cleanHost).width
+  ctx.fillText(cleanHost, pillX + (pillW - hostW) / 2, y + barH / 2 + 0.5)
+
+  // Zone média sous la barre
+  const mediaY = y + barH
+  const mediaH = h - barH
+
+  if (img && !isFallback) {
+    drawImageCover(ctx, img, x, mediaY, w, mediaH)
+  } else {
+    ctx.fillStyle = palette.paperAlt
+    ctx.fillRect(x, mediaY, w, mediaH)
+
+    const monogramBox = Math.min(92, Math.round(mediaH * 0.34))
+    const mx = x + (w - monogramBox) / 2
+    const my = mediaY + mediaH * 0.32 - monogramBox / 2
+    drawRoundedRect(ctx, mx, my, monogramBox, monogramBox, 22)
+    ctx.fillStyle = palette.surfaceSoft
+    ctx.fill()
+    ctx.lineWidth = 2
+    ctx.strokeStyle = palette.indigo
+    ctx.stroke()
+
+    ctx.font = `800 ${Math.round(monogramBox * 0.44)}px ${FONT_STACK}`
+    ctx.fillStyle = palette.indigo
+    ctx.textBaseline = 'middle'
+    const mw = ctx.measureText('A.').width
+    ctx.fillText('A.', mx + (monogramBox - mw) / 2, my + monogramBox / 2 + 2)
+
+    ctx.font = `600 20px ${FONT_STACK}`
+    ctx.fillStyle = palette.ink
+    const titleLines = wrapTextLines(ctx, fallbackTitle, w - 48, 2)
+    let ty = my + monogramBox + 28
+    titleLines.forEach((line) => {
+      const lw = ctx.measureText(line).width
+      ctx.fillText(line, x + (w - lw) / 2, ty)
+      ty += 28
+    })
+  }
+
+  ctx.restore()
+}
+
+/**
+ * Panneau visuel Sondage avec barres de propositions et anneaux de choix.
+ */
+function drawPollOptionsPanel(
+  ctx: CanvasRenderingContext2D,
+  x: number,
+  y: number,
+  w: number,
+  h: number,
+  palette: CardPalette,
+  options: string[]
+): void {
+  const safeOptions = (options.length > 0 ? options : ['Option A', 'Option B', 'Option C']).slice(
+    0,
+    4
+  )
+  const ratios = [0.76, 0.54, 0.38, 0.24]
+
+  ctx.save()
+  drawRoundedRect(ctx, x, y, w, h, 22)
+  ctx.fillStyle = palette.surface
+  ctx.fill()
+  ctx.lineWidth = 2
+  ctx.strokeStyle = palette.lineStrong
+  ctx.stroke()
+
+  const pad = 26
+  ctx.font = `700 15px ${FONT_STACK}`
+  ctx.fillStyle = palette.emerald
+  ctx.textBaseline = 'top'
+  ctx.fillText('PROPOSITIONS AU VOTE', x + pad, y + pad)
+
+  const countText = `${safeOptions.length} choix`
+  const cw = ctx.measureText(countText).width
+  ctx.fillStyle = palette.muted
+  ctx.fillText(countText, x + w - pad - cw, y + pad)
+
+  const startY = y + pad + 34
+  const availH = h - pad * 2 - 34
+  const rowGap = 12
+  const rowH = Math.min(72, Math.floor((availH - rowGap * (safeOptions.length - 1)) / safeOptions.length))
+
+  safeOptions.forEach((opt, idx) => {
+    const ry = startY + idx * (rowH + rowGap)
+    drawRoundedRect(ctx, x + pad, ry, w - pad * 2, rowH, 14)
+    ctx.fillStyle = palette.paperAlt
+    ctx.fill()
+    ctx.lineWidth = 1.5
+    ctx.strokeStyle = idx === 0 ? palette.emerald : palette.line
+    ctx.stroke()
+
+    // Anneau radio à droite
+    const rx = x + w - pad - 22
+    const rcy = ry + rowH * 0.42
+    ctx.beginPath()
+    ctx.arc(rx, rcy, 9, 0, Math.PI * 2)
+    ctx.lineWidth = 2
+    ctx.strokeStyle = idx === 0 ? palette.emerald : palette.lineStrong
+    ctx.stroke()
+
+    ctx.font = `600 18px ${FONT_STACK}`
+    ctx.fillStyle = palette.ink
+    ctx.textBaseline = 'middle'
+    const labelLine = wrapTextLines(ctx, opt, w - pad * 2 - 58, 1)[0] || opt
+    ctx.fillText(labelLine, x + pad + 16, ry + rowH * 0.4)
+
+    // Barre de tendance
+    const barW = w - pad * 2 - 32
+    const barY = ry + rowH - 16
+    drawRoundedRect(ctx, x + pad + 16, barY, barW, 6, 3)
+    ctx.fillStyle = palette.surfaceSoft
+    ctx.fill()
+
+    drawRoundedRect(ctx, x + pad + 16, barY, Math.round(barW * (ratios[idx] ?? 0.3)), 6, 3)
+    ctx.fillStyle = idx === 0 ? palette.emerald : palette.muted
+    ctx.fill()
+  })
+
+  ctx.restore()
+}
+
+/**
+ * Panneau visuel Diplômes & Certifications vérifiées.
+ */
+function drawCredentialsPanel(
+  ctx: CanvasRenderingContext2D,
+  x: number,
+  y: number,
+  w: number,
+  h: number,
+  palette: CardPalette,
+  item: ShareItem
+): void {
+  const entries = (
+    item.credentialItems && item.credentialItems.length > 0
+      ? item.credentialItems
+      : [
+          { title: 'Formation académique Full-Stack', issuer: 'Parcours universitaire', kindLabel: 'Diplôme' },
+          { title: 'Certifications professionnelles Web', issuer: 'Organismes reconnus', kindLabel: 'Certifié' },
+          { title: 'Justificatifs & attestations vérifiés', issuer: 'Consultation en ligne', kindLabel: 'Vérifié' },
+        ]
+  ).slice(0, 3)
+
+  ctx.save()
+  drawRoundedRect(ctx, x, y, w, h, 22)
+  ctx.fillStyle = palette.surface
+  ctx.fill()
+  ctx.lineWidth = 2
+  ctx.strokeStyle = palette.lineStrong
+  ctx.stroke()
+
+  const pad = 26
+  ctx.font = `700 15px ${FONT_STACK}`
+  ctx.fillStyle = palette.indigo
+  ctx.textBaseline = 'top'
+  ctx.fillText('JUSTIFICATIFS VÉRIFIÉS', x + pad, y + pad)
+
+  const startY = y + pad + 34
+  const availH = h - pad * 2 - 34
+  const rowGap = 14
+  const rowH = Math.min(84, Math.floor((availH - rowGap * (entries.length - 1)) / entries.length))
+
+  entries.forEach((entry, idx) => {
+    const ry = startY + idx * (rowH + rowGap)
+    drawRoundedRect(ctx, x + pad, ry, w - pad * 2, rowH, 14)
+    ctx.fillStyle = palette.paperAlt
+    ctx.fill()
+    ctx.lineWidth = 1.5
+    ctx.strokeStyle = idx === 0 ? palette.indigo : palette.line
+    ctx.stroke()
+
+    ctx.font = `700 18px ${FONT_STACK}`
+    ctx.fillStyle = palette.ink
+    ctx.textBaseline = 'top'
+    const lineTitle = wrapTextLines(ctx, entry.title, w - pad * 2 - 120, 1)[0] || entry.title
+    ctx.fillText(lineTitle, x + pad + 16, ry + 16)
+
+    ctx.font = `400 15px ${FONT_STACK}`
+    ctx.fillStyle = palette.muted
+    const lineIssuer = wrapTextLines(ctx, entry.issuer, w - pad * 2 - 120, 1)[0] || entry.issuer
+    ctx.fillText(lineIssuer, x + pad + 16, ry + 44)
+
+    const pillLabel = entry.kindLabel || 'Vérifié'
+    ctx.font = `600 13px ${FONT_STACK}`
+    const pw = ctx.measureText(pillLabel).width + 20
+    drawRoundedRect(ctx, x + w - pad - pw - 14, ry + (rowH - 28) / 2, pw, 28, 14)
+    ctx.fillStyle = palette.surfaceSoft
+    ctx.fill()
+    ctx.fillStyle = palette.indigo
+    ctx.textBaseline = 'middle'
+    ctx.fillText(pillLabel, x + w - pad - pw - 4, ry + rowH / 2 + 0.5)
+  })
+
+  ctx.restore()
+}
+
+/**
+ * Rendu unifié de la zone visuelle (profil double anneau, poll, credentials ou navigateur).
+ */
+function drawAtelierShowcase(params: {
+  ctx: CanvasRenderingContext2D
+  x: number
+  y: number
+  w: number
+  h: number
+  palette: CardPalette
+  item: ShareItem
+  mainResult: { img: HTMLImageElement | null; isFallback: boolean }
+  bannerImg: HTMLImageElement | null
+  displayUrl: string
+}): void {
+  const { ctx, x, y, w, h, palette, item, mainResult, bannerImg, displayUrl } = params
+
+  if (item.kind === 'poll') {
+    const opts = item.options || item.metaItems || []
+    drawPollOptionsPanel(ctx, x, y, w, h, palette, opts)
+    return
+  }
+
+  if (item.kind === 'credentials') {
+    drawCredentialsPanel(ctx, x, y, w, h, palette, item)
+    return
+  }
+
+  if (item.kind === 'profile') {
+    ctx.save()
+    drawRoundedRect(ctx, x, y, w, h, 24)
+    ctx.fillStyle = palette.surface
+    ctx.fill()
+    ctx.lineWidth = 2
+    ctx.strokeStyle = palette.lineStrong
+    ctx.stroke()
+    ctx.clip()
+
+    const bannerH = Math.round(h * 0.45)
+    if (bannerImg) {
+      drawImageCover(ctx, bannerImg, x, y, w, bannerH)
+    } else {
+      ctx.fillStyle = palette.surfaceSoft
+      ctx.fillRect(x, y, w, bannerH)
+    }
+    ctx.restore()
+
+    if (mainResult.img) {
+      const r = Math.min(108, Math.round(Math.min(w, h) * 0.25))
+      const cx = x + w / 2
+      const cy = y + Math.round(h * 0.46)
+      // Anneau extérieur Indigo + anneau papier
+      ctx.save()
+      ctx.beginPath()
+      ctx.arc(cx, cy, r + 9, 0, Math.PI * 2)
+      ctx.lineWidth = 3
+      ctx.strokeStyle = palette.indigo
+      ctx.stroke()
+      ctx.restore()
+
+      drawCircularImage(ctx, mainResult.img, cx, cy, r, palette.paper, 6)
+
+      ctx.font = `700 22px ${FONT_STACK}`
+      ctx.fillStyle = palette.ink
+      ctx.textBaseline = 'top'
+      const label = item.authorName || 'Yao Jean Angoa'
+      const lw = ctx.measureText(label).width
+      ctx.fillText(label, cx - lw / 2, cy + r + 24)
+    }
+    return
+  }
+
+  drawBrowserWindowFrame(
+    ctx,
+    x,
+    y,
+    w,
+    h,
+    palette,
+    item.previewHost || displayUrl,
+    mainResult.img,
+    mainResult.isFallback,
+    item.title
+  )
 }
 
 export interface GenerateShareCardOptions {
@@ -267,8 +653,8 @@ export interface GenerateShareCardOptions {
 export async function generateShareCardBlob(options: GenerateShareCardOptions): Promise<Blob> {
   const { item, format, theme, shareUrl, profileAvatar, profileBanner, authorName } = options
   const palette = PALETTES[theme]
-  const width = format === 'status' ? 1080 : 1200
-  const height = format === 'status' ? 1920 : 630
+  const width = format === 'card' ? 1200 : 1080
+  const height = format === 'status' ? 1920 : format === 'square' ? 1080 : 630
 
   if (typeof document !== 'undefined' && document.fonts?.ready) {
     await document.fonts.ready.catch(() => undefined)
@@ -292,11 +678,13 @@ export async function generateShareCardBlob(options: GenerateShareCardOptions): 
     throw new Error('Contexte Canvas 2D indisponible.')
   }
 
-  // Fond principal + liseré supérieur indigo/mango
   ctx.fillStyle = palette.paper
   ctx.fillRect(0, 0, width, height)
+  drawAtelierGrid(ctx, width, height, palette)
 
-  ctx.fillStyle = palette.indigo
+  // Liseré signature en tête de carte
+  const accent = getKindAccent(palette, item.kind)
+  ctx.fillStyle = accent.color
   ctx.fillRect(0, 0, Math.round(width * 0.72), 10)
   ctx.fillStyle = palette.mango
   ctx.fillRect(Math.round(width * 0.72), 0, width - Math.round(width * 0.72), 10)
@@ -317,6 +705,19 @@ export async function generateShareCardBlob(options: GenerateShareCardOptions): 
       displayAuthor,
       displayUrl,
     })
+  } else if (format === 'square') {
+    await renderSquareCard({
+      ctx,
+      width,
+      height,
+      palette,
+      item,
+      mainResult,
+      footerAvatarResult,
+      bannerImg: bannerResult,
+      displayAuthor,
+      displayUrl,
+    })
   } else {
     await renderHorizontalCard({
       ctx,
@@ -326,6 +727,7 @@ export async function generateShareCardBlob(options: GenerateShareCardOptions): 
       item,
       mainResult,
       footerAvatarResult,
+      bannerImg: bannerResult,
       displayAuthor,
       displayUrl,
     })
@@ -358,177 +760,105 @@ async function renderStatusCard(params: {
   displayAuthor: string
   displayUrl: string
 }): Promise<void> {
-  const { ctx, width, height, palette, item, mainResult, footerAvatarResult, bannerImg, displayAuthor, displayUrl } =
-    params
+  const {
+    ctx,
+    width,
+    height,
+    palette,
+    item,
+    mainResult,
+    footerAvatarResult,
+    bannerImg,
+    displayAuthor,
+    displayUrl,
+  } = params
   const padX = 76
   const contentW = width - padX * 2
+  const accent = getKindAccent(palette, item.kind)
 
-  // Barre supérieure : marque "Angy." + badges
-  let cursorY = 86
-  ctx.font = `700 44px ${FONT_STACK}`
+  let cursorY = 84
+  ctx.font = `800 44px ${FONT_STACK}`
   ctx.textBaseline = 'top'
   ctx.fillStyle = palette.ink
   ctx.fillText('Angy', padX, cursorY)
   const brandW = ctx.measureText('Angy').width
-  ctx.fillStyle = palette.indigo
+  ctx.fillStyle = accent.color
   ctx.fillText('.', padX + brandW, cursorY)
 
-  // Badges alignés à droite
   const badges: Array<{ label: string; bg: string; fg: string }> = []
-  if (item.badge) {
-    badges.push({ label: item.badge, bg: palette.indigo, fg: palette.indigoFg })
-  }
+  if (item.badge) badges.push({ label: item.badge, bg: accent.color, fg: accent.fg })
   if (item.secondaryBadge) {
     badges.push({ label: item.secondaryBadge, bg: palette.mango, fg: palette.mangoFg })
   }
 
   if (badges.length > 0) {
-    ctx.font = `600 24px ${FONT_STACK}`
-    const badgeWidths = badges.map((b) => ctx.measureText(b.label).width + Math.round(24 * 0.85) * 2)
-    const gap = 14
+    ctx.font = `600 22px ${FONT_STACK}`
+    const badgeWidths = badges.map((b) => ctx.measureText(b.label).width + Math.round(22 * 0.85) * 2)
+    const gap = 12
     const totalW = badgeWidths.reduce((acc, w) => acc + w, 0) + gap * (badges.length - 1)
     let bx = width - padX - totalW
     badges.forEach((b) => {
-      const drawnW = drawBadge(ctx, b.label, bx, cursorY + 2, b.bg, b.fg, 24)
-      bx += drawnW + gap
+      bx += drawBadge(ctx, b.label, bx, cursorY + 2, b.bg, b.fg, 22) + gap
     })
   }
 
-  cursorY = 190
+  cursorY = 186
+  const showcaseH = item.kind === 'project' || item.kind === 'announcement' ? 520 : 450
 
-  // Zone visuelle principale (couverture 16:9 pour projet/actualité, profil/sondage centré)
-  const showcaseH = item.kind === 'project' || item.kind === 'announcement' ? 522 : 420
+  drawAtelierShowcase({
+    ctx,
+    x: padX,
+    y: cursorY,
+    w: contentW,
+    h: showcaseH,
+    palette,
+    item,
+    mainResult,
+    bannerImg,
+    displayUrl,
+  })
 
-  ctx.save()
-  drawRoundedRect(ctx, padX, cursorY, contentW, showcaseH, 28)
-  ctx.fillStyle = palette.surface
-  ctx.fill()
-  ctx.lineWidth = 2
-  ctx.strokeStyle = palette.line
-  ctx.stroke()
-  ctx.clip()
+  cursorY += showcaseH + 60
 
-  if (item.kind === 'profile') {
-    if (bannerImg) {
-      drawImageCover(ctx, bannerImg, padX, cursorY, contentW, Math.round(showcaseH * 0.56))
-    } else {
-      ctx.fillStyle = palette.indigo
-      ctx.globalAlpha = 0.14
-      ctx.fillRect(padX, cursorY, contentW, Math.round(showcaseH * 0.56))
-      ctx.globalAlpha = 1
-    }
-    ctx.restore()
-
-    if (mainResult.img) {
-      const avatarR = 112
-      const cx = padX + contentW / 2
-      const cy = cursorY + Math.round(showcaseH * 0.58)
-      drawCircularImage(ctx, mainResult.img, cx, cy, avatarR, palette.paper, 10)
-    }
-  } else if (item.kind === 'poll') {
-    ctx.restore()
-    if (mainResult.img) {
-      drawCircularImage(ctx, mainResult.img, padX + 112, cursorY + 110, 56, palette.line, 3)
-    }
-    ctx.font = `600 28px ${FONT_STACK}`
-    ctx.fillStyle = palette.indigo
-    ctx.textBaseline = 'middle'
-    ctx.fillText('Sondage communautaire', padX + 196, cursorY + 96)
-    ctx.font = `500 24px ${FONT_STACK}`
-    ctx.fillStyle = palette.muted
-    ctx.fillText('Votez directement sur le portfolio', padX + 196, cursorY + 136)
-
-    const options = (item.metaItems || []).slice(0, 3)
-    options.forEach((opt, idx) => {
-      const oy = cursorY + 206 + idx * 62
-      drawRoundedRect(ctx, padX + 42, oy, contentW - 84, 48, 12)
-      ctx.fillStyle = palette.paper
-      ctx.fill()
-      ctx.lineWidth = 1.5
-      ctx.strokeStyle = palette.line
-      ctx.stroke()
-
-      ctx.font = `500 24px ${FONT_STACK}`
-      ctx.fillStyle = palette.ink
-      ctx.textBaseline = 'middle'
-      const labelLine = wrapTextLines(ctx, `○  ${opt}`, contentW - 140, 1)[0] || opt
-      ctx.fillText(labelLine, padX + 64, oy + 24)
-    })
-  } else {
-    if (mainResult.img) {
-      if (mainResult.isFallback) {
-        const iconSize = 236
-        drawRoundedRect(
-          ctx,
-          padX + (contentW - iconSize) / 2,
-          cursorY + (showcaseH - iconSize) / 2,
-          iconSize,
-          iconSize,
-          44
-        )
-        ctx.save()
-        ctx.clip()
-        drawImageCover(
-          ctx,
-          mainResult.img,
-          padX + (contentW - iconSize) / 2,
-          cursorY + (showcaseH - iconSize) / 2,
-          iconSize,
-          iconSize
-        )
-        ctx.restore()
-      } else {
-        drawImageContain(ctx, mainResult.img, padX + 16, cursorY + 16, contentW - 32, showcaseH - 32)
-      }
-    }
-    ctx.restore()
-  }
-
-  cursorY += showcaseH + 64
-
-  // Titre
-  ctx.font = `700 62px ${FONT_STACK}`
+  ctx.font = `800 60px ${FONT_STACK}`
   ctx.fillStyle = palette.ink
   ctx.textBaseline = 'top'
   const titleLines = wrapTextLines(ctx, item.title, contentW, 3)
   titleLines.forEach((line) => {
     ctx.fillText(line, padX, cursorY)
-    cursorY += 74
+    cursorY += 72
   })
 
-  // Sous-titre
   const cleanSubtitle = stripRichLinks(item.subtitle)
   if (cleanSubtitle && cleanSubtitle.trim() !== item.title.trim()) {
     cursorY += 12
-    ctx.font = `500 32px ${FONT_STACK}`
-    ctx.fillStyle = palette.indigo
+    ctx.font = `600 30px ${FONT_STACK}`
+    ctx.fillStyle = accent.color
     const subLines = wrapTextLines(ctx, cleanSubtitle, contentW, 2)
     subLines.forEach((line) => {
       ctx.fillText(line, padX, cursorY)
-      cursorY += 44
+      cursorY += 42
     })
   }
 
-  // Résumé / description
   const bodySource = stripRichLinks(item.description)
   if (bodySource && bodySource.trim() !== cleanSubtitle.trim()) {
-    cursorY += 22
-    ctx.font = `400 30px ${FONT_STACK}`
+    cursorY += 20
+    ctx.font = `400 28px ${FONT_STACK}`
     ctx.fillStyle = palette.muted
     const descLines = wrapTextLines(ctx, bodySource, contentW, 5)
     descLines.forEach((line) => {
       ctx.fillText(line, padX, cursorY)
-      cursorY += 44
+      cursorY += 42
     })
   }
 
-  // Pastilles de technologies (projets / profil)
-  if (item.kind !== 'poll' && item.metaItems && item.metaItems.length > 0 && cursorY < height - 340) {
+  const chipItems = item.tags || (item.kind !== 'poll' ? item.metaItems : []) || []
+  if (chipItems.length > 0 && cursorY < height - 340) {
     cursorY += 32
     let chipX = padX
-    const chipFont = 24
-    ctx.font = `500 ${chipFont}px ${FONT_STACK}`
-    for (const tech of item.metaItems.slice(0, 4)) {
+    ctx.font = `500 24px ${FONT_STACK}`
+    for (const tech of chipItems.slice(0, 4)) {
       const chipW = ctx.measureText(tech).width + 38
       if (chipX + chipW > width - padX) break
       drawRoundedRect(ctx, chipX, cursorY, chipW, 50, 12)
@@ -545,7 +875,6 @@ async function renderStatusCard(params: {
     }
   }
 
-  // Pied de carte avec avatar + nom + lien court
   const footerY = height - 210
   ctx.strokeStyle = palette.line
   ctx.lineWidth = 2
@@ -564,9 +893,147 @@ async function renderStatusCard(params: {
   ctx.fillText(displayAuthor, padX + 106, footerY + 52)
 
   ctx.font = `500 24px ${FONT_STACK}`
-  ctx.fillStyle = palette.indigo
+  ctx.fillStyle = accent.color
   const truncatedUrl = wrapTextLines(ctx, displayUrl, contentW - 120, 1)[0] || displayUrl
   ctx.fillText(truncatedUrl, padX + 106, footerY + 94)
+}
+
+async function renderSquareCard(params: {
+  ctx: CanvasRenderingContext2D
+  width: number
+  height: number
+  palette: CardPalette
+  item: ShareItem
+  mainResult: { img: HTMLImageElement | null; isFallback: boolean }
+  footerAvatarResult: { img: HTMLImageElement | null; isFallback: boolean }
+  bannerImg: HTMLImageElement | null
+  displayAuthor: string
+  displayUrl: string
+}): Promise<void> {
+  const {
+    ctx,
+    width,
+    height,
+    palette,
+    item,
+    mainResult,
+    footerAvatarResult,
+    bannerImg,
+    displayAuthor,
+    displayUrl,
+  } = params
+  const padX = 64
+  const contentW = width - padX * 2
+  const accent = getKindAccent(palette, item.kind)
+
+  let cursorY = 58
+  ctx.font = `800 36px ${FONT_STACK}`
+  ctx.textBaseline = 'top'
+  ctx.fillStyle = palette.ink
+  ctx.fillText('Angy', padX, cursorY)
+  const brandW = ctx.measureText('Angy').width
+  ctx.fillStyle = accent.color
+  ctx.fillText('.', padX + brandW, cursorY)
+
+  const badges: Array<{ label: string; bg: string; fg: string }> = []
+  if (item.badge) badges.push({ label: item.badge, bg: accent.color, fg: accent.fg })
+  if (item.secondaryBadge) {
+    badges.push({ label: item.secondaryBadge, bg: palette.mango, fg: palette.mangoFg })
+  }
+
+  if (badges.length > 0) {
+    ctx.font = `600 20px ${FONT_STACK}`
+    const badgeWidths = badges.map((b) => ctx.measureText(b.label).width + Math.round(20 * 0.85) * 2)
+    const gap = 10
+    const totalW = badgeWidths.reduce((acc, w) => acc + w, 0) + gap * (badges.length - 1)
+    let bx = width - padX - totalW
+    badges.forEach((b) => {
+      bx += drawBadge(ctx, b.label, bx, cursorY, b.bg, b.fg, 20) + gap
+    })
+  }
+
+  cursorY = 132
+  const showcaseH = 440
+
+  drawAtelierShowcase({
+    ctx,
+    x: padX,
+    y: cursorY,
+    w: contentW,
+    h: showcaseH,
+    palette,
+    item,
+    mainResult,
+    bannerImg,
+    displayUrl,
+  })
+
+  cursorY += showcaseH + 36
+
+  ctx.font = `800 44px ${FONT_STACK}`
+  ctx.fillStyle = palette.ink
+  ctx.textBaseline = 'top'
+  const titleLines = wrapTextLines(ctx, item.title, contentW, 2)
+  titleLines.forEach((line) => {
+    ctx.fillText(line, padX, cursorY)
+    cursorY += 52
+  })
+
+  const descSource = stripRichLinks(item.description || item.subtitle)
+  if (descSource && descSource.trim() !== item.title.trim()) {
+    cursorY += 10
+    ctx.font = `400 24px ${FONT_STACK}`
+    ctx.fillStyle = palette.muted
+    const descLines = wrapTextLines(ctx, descSource, contentW, 2)
+    descLines.forEach((line) => {
+      ctx.fillText(line, padX, cursorY)
+      cursorY += 34
+    })
+  }
+
+  const chipItems = item.tags || (item.kind !== 'poll' ? item.metaItems : []) || []
+  if (chipItems.length > 0 && cursorY < height - 170) {
+    cursorY += 20
+    let chipX = padX
+    ctx.font = `500 19px ${FONT_STACK}`
+    for (const tech of chipItems.slice(0, 4)) {
+      const chipW = ctx.measureText(tech).width + 32
+      if (chipX + chipW > width - padX) break
+      drawRoundedRect(ctx, chipX, cursorY, chipW, 40, 20)
+      ctx.fillStyle = palette.surface
+      ctx.fill()
+      ctx.lineWidth = 1.5
+      ctx.strokeStyle = palette.line
+      ctx.stroke()
+
+      ctx.fillStyle = palette.ink
+      ctx.textBaseline = 'middle'
+      ctx.fillText(tech, chipX + 16, cursorY + 21)
+      chipX += chipW + 10
+    }
+  }
+
+  const footerY = height - 116
+  ctx.strokeStyle = palette.line
+  ctx.lineWidth = 1.5
+  ctx.beginPath()
+  ctx.moveTo(padX, footerY)
+  ctx.lineTo(width - padX, footerY)
+  ctx.stroke()
+
+  if (footerAvatarResult.img) {
+    drawCircularImage(ctx, footerAvatarResult.img, padX + 28, footerY + 52, 28, palette.line, 2)
+  }
+
+  ctx.textBaseline = 'top'
+  ctx.font = `600 24px ${FONT_STACK}`
+  ctx.fillStyle = palette.ink
+  ctx.fillText(displayAuthor, padX + 72, footerY + 26)
+
+  ctx.font = `500 20px ${FONT_STACK}`
+  ctx.fillStyle = accent.color
+  const truncatedUrl = wrapTextLines(ctx, displayUrl, contentW - 86, 1)[0] || displayUrl
+  ctx.fillText(truncatedUrl, padX + 72, footerY + 58)
 }
 
 async function renderHorizontalCard(params: {
@@ -577,40 +1044,51 @@ async function renderHorizontalCard(params: {
   item: ShareItem
   mainResult: { img: HTMLImageElement | null; isFallback: boolean }
   footerAvatarResult: { img: HTMLImageElement | null; isFallback: boolean }
+  bannerImg: HTMLImageElement | null
   displayAuthor: string
   displayUrl: string
 }): Promise<void> {
-  const { ctx, width, height, palette, item, mainResult, footerAvatarResult, displayAuthor, displayUrl } =
-    params
-  const padX = 56
-  const padY = 54
+  const {
+    ctx,
+    width,
+    height,
+    palette,
+    item,
+    mainResult,
+    footerAvatarResult,
+    bannerImg,
+    displayAuthor,
+    displayUrl,
+  } = params
+  const padX = 54
+  const padY = 50
+  const accent = getKindAccent(palette, item.kind)
 
-  const leftW = 550
-  const rightX = padX + leftW + 44
+  const leftW = 560
+  const rightX = padX + leftW + 40
   const rightW = width - rightX - padX
 
-  // Colonne gauche : texte + pied de carte
   let cursorY = padY
-  ctx.font = `700 28px ${FONT_STACK}`
+  ctx.font = `800 28px ${FONT_STACK}`
   ctx.textBaseline = 'top'
   ctx.fillStyle = palette.ink
   ctx.fillText('Angy', padX, cursorY)
   const brandW = ctx.measureText('Angy').width
-  ctx.fillStyle = palette.indigo
+  ctx.fillStyle = accent.color
   ctx.fillText('.', padX + brandW, cursorY)
 
-  let badgeX = padX + brandW + 28
+  let badgeX = padX + brandW + 26
   if (item.badge) {
-    const bw = drawBadge(ctx, item.badge, badgeX, cursorY - 2, palette.indigo, palette.indigoFg, 18)
+    const bw = drawBadge(ctx, item.badge, badgeX, cursorY - 2, accent.color, accent.fg, 17)
     badgeX += bw + 10
   }
   if (item.secondaryBadge) {
-    drawBadge(ctx, item.secondaryBadge, badgeX, cursorY - 2, palette.mango, palette.mangoFg, 18)
+    drawBadge(ctx, item.secondaryBadge, badgeX, cursorY - 2, palette.mango, palette.mangoFg, 17)
   }
 
-  cursorY += 70
+  cursorY += 68
 
-  ctx.font = `700 42px ${FONT_STACK}`
+  ctx.font = `800 42px ${FONT_STACK}`
   ctx.fillStyle = palette.ink
   ctx.textBaseline = 'top'
   const titleLines = wrapTextLines(ctx, item.title, leftW, 3)
@@ -622,8 +1100,8 @@ async function renderHorizontalCard(params: {
   const cleanCardSubtitle = stripRichLinks(item.subtitle)
   if (cleanCardSubtitle && cleanCardSubtitle.trim() !== item.title.trim()) {
     cursorY += 8
-    ctx.font = `500 22px ${FONT_STACK}`
-    ctx.fillStyle = palette.indigo
+    ctx.font = `600 22px ${FONT_STACK}`
+    ctx.fillStyle = accent.color
     const subLines = wrapTextLines(ctx, cleanCardSubtitle, leftW, 2)
     subLines.forEach((line) => {
       ctx.fillText(line, padX, cursorY)
@@ -633,18 +1111,46 @@ async function renderHorizontalCard(params: {
 
   const cleanCardDesc = stripRichLinks(item.description)
   if (cleanCardDesc && cleanCardDesc.trim() !== cleanCardSubtitle.trim()) {
-    cursorY += 14
-    ctx.font = `400 21px ${FONT_STACK}`
+    cursorY += 12
+    ctx.font = `400 20px ${FONT_STACK}`
     ctx.fillStyle = palette.muted
     const descLines = wrapTextLines(ctx, cleanCardDesc, leftW, 4)
     descLines.forEach((line) => {
       ctx.fillText(line, padX, cursorY)
-      cursorY += 30
+      cursorY += 28
     })
   }
 
-  // Pied gauche
+  const chipItems = item.tags || (item.kind !== 'poll' ? item.metaItems : []) || []
+  if (chipItems.length > 0 && cursorY < height - 160) {
+    cursorY += 18
+    let chipX = padX
+    ctx.font = `500 16px ${FONT_STACK}`
+    for (const tech of chipItems.slice(0, 4)) {
+      const chipW = ctx.measureText(tech).width + 26
+      if (chipX + chipW > padX + leftW) break
+      drawRoundedRect(ctx, chipX, cursorY, chipW, 32, 16)
+      ctx.fillStyle = palette.surface
+      ctx.fill()
+      ctx.lineWidth = 1
+      ctx.strokeStyle = palette.line
+      ctx.stroke()
+
+      ctx.fillStyle = palette.ink
+      ctx.textBaseline = 'middle'
+      ctx.fillText(tech, chipX + 13, cursorY + 17)
+      chipX += chipW + 8
+    }
+  }
+
   const footerY = height - 92
+  ctx.strokeStyle = palette.line
+  ctx.lineWidth = 1.5
+  ctx.beginPath()
+  ctx.moveTo(padX, footerY - 14)
+  ctx.lineTo(padX + leftW, footerY - 14)
+  ctx.stroke()
+
   if (footerAvatarResult.img) {
     drawCircularImage(ctx, footerAvatarResult.img, padX + 24, footerY + 24, 24, palette.line, 2)
   }
@@ -654,63 +1160,20 @@ async function renderHorizontalCard(params: {
   ctx.fillText(displayAuthor, padX + 62, footerY + 2)
 
   ctx.font = `500 17px ${FONT_STACK}`
-  ctx.fillStyle = palette.indigo
+  ctx.fillStyle = accent.color
   const shortUrl = wrapTextLines(ctx, displayUrl, leftW - 70, 1)[0] || displayUrl
   ctx.fillText(shortUrl, padX + 62, footerY + 28)
 
-  // Colonne droite : visuel dédié
-  const boxY = padY
-  const boxH = height - padY * 2
-
-  ctx.save()
-  drawRoundedRect(ctx, rightX, boxY, rightW, boxH, 20)
-  ctx.fillStyle = palette.surface
-  ctx.fill()
-  ctx.lineWidth = 2
-  ctx.strokeStyle = palette.line
-  ctx.stroke()
-  ctx.clip()
-
-  if ((item.kind === 'profile' || item.kind === 'poll') && mainResult.img) {
-    ctx.restore()
-    const avatarR = mainResult.isFallback ? 95 : 120
-    drawCircularImage(
-      ctx,
-      mainResult.img,
-      rightX + rightW / 2,
-      boxY + boxH / 2,
-      avatarR,
-      palette.line,
-      4
-    )
-  } else if (mainResult.img) {
-    if (mainResult.isFallback) {
-      const iconSize = 180
-      drawRoundedRect(
-        ctx,
-        rightX + (rightW - iconSize) / 2,
-        boxY + (boxH - iconSize) / 2,
-        iconSize,
-        iconSize,
-        32
-      )
-      ctx.save()
-      ctx.clip()
-      drawImageCover(
-        ctx,
-        mainResult.img,
-        rightX + (rightW - iconSize) / 2,
-        boxY + (boxH - iconSize) / 2,
-        iconSize,
-        iconSize
-      )
-      ctx.restore()
-    } else {
-      drawImageContain(ctx, mainResult.img, rightX + 14, boxY + 14, rightW - 28, boxH - 28)
-    }
-    ctx.restore()
-  } else {
-    ctx.restore()
-  }
+  drawAtelierShowcase({
+    ctx,
+    x: rightX,
+    y: padY,
+    w: rightW,
+    h: height - padY * 2,
+    palette,
+    item,
+    mainResult,
+    bannerImg,
+    displayUrl,
+  })
 }
-

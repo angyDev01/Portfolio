@@ -8,9 +8,16 @@ import {
 } from 'react'
 import Icon from '../Icon'
 import LinkInsertControl from './LinkInsertControl'
+import { FocusGuard, useFocusTrap } from '../../hooks/useFocusTrap'
 import type { AnnouncementKind, AnnouncementWithComments } from '../../types/database'
 import type { SaveAnnouncementInput } from '../../services/announcementService'
 import { fromDatetimeLocalValue, toDatetimeLocalValue } from '../../utils/dateTime'
+import {
+  ADMIN_BTN_PRIMARY_CLS,
+  ADMIN_BTN_SECONDARY_CLS,
+  ADMIN_INPUT_CLS,
+  ADMIN_LABEL_CLS,
+} from './AdminPrimitives'
 
 interface AnnouncementModalProps {
   isOpen: boolean
@@ -87,8 +94,16 @@ export default function AnnouncementModal({
   const [coverFile, setCoverFile] = useState<File | null>(null)
   const [blobPreviewUrl, setBlobPreviewUrl] = useState<string | null>(null)
   const [formError, setFormError] = useState<string | null>(null)
+
+  const modalRef = useRef<HTMLDivElement | null>(null)
   const fileInputRef = useRef<HTMLInputElement | null>(null)
   const contentRef = useRef<HTMLTextAreaElement | null>(null)
+
+  const handleClose = (): void => {
+    if (!saving) onClose()
+  }
+
+  const { focusFirst, focusLast } = useFocusTrap(modalRef, isOpen, handleClose)
 
   useEffect(() => {
     if (!isOpen) return
@@ -108,17 +123,6 @@ export default function AnnouncementModal({
       }
     }
   }, [blobPreviewUrl])
-
-  useEffect(() => {
-    if (!isOpen) return
-    const handleKeyDown = (event: KeyboardEvent): void => {
-      if (event.key === 'Escape' && !saving) {
-        onClose()
-      }
-    }
-    window.addEventListener('keydown', handleKeyDown)
-    return () => window.removeEventListener('keydown', handleKeyDown)
-  }, [isOpen, saving, onClose])
 
   if (!isOpen) return null
 
@@ -177,38 +181,36 @@ export default function AnnouncementModal({
     }
   }
 
-  const inputCls =
-    'w-full px-3.5 py-2.5 rounded-xl bg-zinc-50 dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 text-sm text-zinc-900 dark:text-zinc-100 placeholder:text-zinc-400 focus:outline-none focus:border-indigo-500 transition-colors'
-  const labelCls = 'block text-xs font-medium text-zinc-700 dark:text-zinc-300 mb-1.5'
-
   return (
     <div
       role="dialog"
       aria-modal="true"
       aria-labelledby="announcement-modal-title"
-      className="fixed inset-0 z-[80] flex items-center justify-center p-3 sm:p-6 bg-black/80 backdrop-blur-sm"
-      onClick={() => {
-        if (!saving) onClose()
-      }}
+      className="fixed inset-0 z-[80] flex items-end sm:items-center justify-center p-0 sm:p-6 bg-black/75 backdrop-blur-sm modal-backdrop-animate"
+      onClick={handleClose}
     >
       <div
-        className="relative w-full max-w-2xl rounded-2xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-950 shadow-2xl max-h-[90vh] flex flex-col overflow-hidden"
+        ref={modalRef}
+        tabIndex={-1}
+        className="relative w-full max-w-2xl rounded-t-2xl sm:rounded-2xl border border-line bg-surface shadow-2xl max-h-[92vh] sm:max-h-[90vh] flex flex-col overflow-hidden sheet-dialog-animate focus:outline-none"
         onClick={(event) => event.stopPropagation()}
       >
+        <FocusGuard onFocus={focusLast} />
+
         {/* Header sticky */}
-        <div className="shrink-0 flex items-center justify-between px-5 sm:px-6 py-4 border-b border-zinc-200 dark:border-zinc-800">
-          <div className="flex items-center gap-2.5">
-            <div className="p-2 rounded-lg bg-indigo-500/10 text-indigo-600 dark:text-indigo-400">
+        <div className="shrink-0 flex items-center justify-between px-5 sm:px-6 py-4 border-b border-line">
+          <div className="flex items-center gap-2.5 min-w-0">
+            <div className="p-2 rounded-lg bg-indigo/10 text-indigo shrink-0">
               <Icon name="megaphone" className="size-4" />
             </div>
-            <div>
+            <div className="min-w-0">
               <h2
                 id="announcement-modal-title"
-                className="text-base sm:text-lg font-bold text-zinc-900 dark:text-zinc-100"
+                className="text-base sm:text-lg font-semibold text-ink truncate"
               >
                 {announcement ? 'Modifier l’annonce' : 'Nouvelle annonce'}
               </h2>
-              <p className="text-xs text-zinc-500 dark:text-zinc-400">
+              <p className="text-xs text-muted truncate">
                 Publiez une actualité, un événement ou un projet en cours.
               </p>
             </div>
@@ -217,9 +219,9 @@ export default function AnnouncementModal({
           <button
             type="button"
             disabled={saving}
-            onClick={onClose}
+            onClick={handleClose}
             aria-label="Fermer la fenêtre"
-            className="p-2 rounded-lg text-zinc-500 hover:text-zinc-900 dark:hover:text-zinc-100 hover:bg-zinc-100 dark:hover:bg-zinc-900 transition-colors cursor-pointer disabled:opacity-50"
+            className="btn-tactile size-9 rounded-lg flex items-center justify-center text-muted hover:text-ink hover:bg-surface-elevated transition-colors cursor-pointer disabled:opacity-50"
           >
             <Icon name="close" className="size-4" />
           </button>
@@ -232,15 +234,15 @@ export default function AnnouncementModal({
           className="flex-1 overflow-y-auto p-5 sm:p-6 space-y-5"
         >
           {formError && (
-            <div className="px-3.5 py-2.5 rounded-xl bg-red-500/10 border border-red-500/30 text-xs text-red-600 dark:text-red-400">
+            <div className="px-3.5 py-2.5 rounded-xl bg-rose-500/10 border border-rose-500/25 text-xs text-rose-600 dark:text-rose-400">
               {formError}
             </div>
           )}
 
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
             <div className="sm:col-span-2">
-              <label htmlFor="ann-title" className={labelCls}>
-                Titre <span className="text-red-500">*</span>
+              <label htmlFor="ann-title" className={ADMIN_LABEL_CLS}>
+                Titre <span className="text-rose-500">*</span>
               </label>
               <input
                 id="ann-title"
@@ -249,12 +251,12 @@ export default function AnnouncementModal({
                 value={form.title}
                 onChange={(event) => setForm((prev) => ({ ...prev, title: event.target.value }))}
                 placeholder="Ex. Refonte complète du module analytique"
-                className={inputCls}
+                className={ADMIN_INPUT_CLS}
               />
             </div>
 
             <div>
-              <label htmlFor="ann-kind" className={labelCls}>
+              <label htmlFor="ann-kind" className={ADMIN_LABEL_CLS}>
                 Type d’annonce
               </label>
               <select
@@ -263,7 +265,7 @@ export default function AnnouncementModal({
                 onChange={(event) =>
                   setForm((prev) => ({ ...prev, kind: event.target.value as AnnouncementKind }))
                 }
-                className={inputCls}
+                className={ADMIN_INPUT_CLS}
               >
                 {KIND_OPTIONS.map((opt) => (
                   <option key={opt.value} value={opt.value}>
@@ -279,7 +281,7 @@ export default function AnnouncementModal({
               label="Contenu"
               htmlFor="ann-content"
               required
-              labelClassName="text-xs font-medium text-zinc-700 dark:text-zinc-300"
+              labelClassName="text-xs font-medium text-ink"
               fieldRef={contentRef}
               value={form.content}
               onChange={(nextValue) =>
@@ -294,19 +296,19 @@ export default function AnnouncementModal({
               value={form.content}
               onChange={(event) => setForm((prev) => ({ ...prev, content: event.target.value }))}
               placeholder="Partagez les détails clés, les avancées ou le programme de l’événement..."
-              className={`${inputCls} resize-y min-h-[110px]`}
+              className={`${ADMIN_INPUT_CLS} resize-y min-h-[110px]`}
             />
           </div>
 
           {/* Image de couverture */}
-          <div className="space-y-3 rounded-xl border border-zinc-200 dark:border-zinc-800 p-4 bg-zinc-50/50 dark:bg-zinc-900/40">
+          <div className="space-y-3 rounded-xl border border-line p-4 bg-paper/60">
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <span className="text-xs font-medium text-zinc-700 dark:text-zinc-300">
+              <span className="text-xs font-medium text-ink">
                 Image de couverture (aperçu 16:9)
               </span>
               <div className="flex items-center gap-2">
-                <label className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-700 hover:border-indigo-500/60 text-xs font-medium text-zinc-700 dark:text-zinc-200 cursor-pointer transition-colors">
-                  <Icon name="image" className="size-3.5" />
+                <label className="btn-tactile inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-surface border border-line hover:border-indigo/50 text-xs font-medium text-ink cursor-pointer transition-colors">
+                  <Icon name="image" className="size-3.5 text-indigo" />
                   <span>{coverFile ? 'Changer le fichier' : 'Téléverser'}</span>
                   <input
                     ref={fileInputRef}
@@ -320,7 +322,7 @@ export default function AnnouncementModal({
                   <button
                     type="button"
                     onClick={handleClearCover}
-                    className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-red-500/10 hover:bg-red-500/20 text-xs font-medium text-red-600 dark:text-red-400 transition-colors cursor-pointer"
+                    className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-rose-500/10 hover:bg-rose-500/20 text-xs font-medium text-rose-600 dark:text-rose-400 transition-colors cursor-pointer"
                   >
                     <Icon name="trash" className="size-3.5" />
                     <span>Retirer</span>
@@ -330,7 +332,7 @@ export default function AnnouncementModal({
             </div>
 
             {activePreviewUrl && (
-              <div className="aspect-video w-full overflow-hidden rounded-xl border border-zinc-200 dark:border-zinc-800 bg-zinc-100 dark:bg-zinc-950">
+              <div className="aspect-video w-full overflow-hidden rounded-xl border border-line bg-surface">
                 <img
                   src={activePreviewUrl}
                   alt="Aperçu de la couverture"
@@ -340,7 +342,7 @@ export default function AnnouncementModal({
             )}
 
             <div>
-              <label htmlFor="ann-cover-url" className={labelCls}>
+              <label htmlFor="ann-cover-url" className={ADMIN_LABEL_CLS}>
                 Ou URL directe de l’image
               </label>
               <input
@@ -354,14 +356,14 @@ export default function AnnouncementModal({
                   setForm((prev) => ({ ...prev, cover_image_url: nextUrl }))
                 }}
                 placeholder="https://..."
-                className={inputCls}
+                className={`${ADMIN_INPUT_CLS} bg-surface font-mono text-xs`}
               />
             </div>
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
             <div>
-              <label htmlFor="ann-event-date" className={labelCls}>
+              <label htmlFor="ann-event-date" className={ADMIN_LABEL_CLS}>
                 Date d’événement (optionnel)
               </label>
               <input
@@ -371,12 +373,12 @@ export default function AnnouncementModal({
                 onChange={(event) =>
                   setForm((prev) => ({ ...prev, event_date: event.target.value }))
                 }
-                className={inputCls}
+                className={ADMIN_INPUT_CLS}
               />
             </div>
 
             <div>
-              <label htmlFor="ann-action-label" className={labelCls}>
+              <label htmlFor="ann-action-label" className={ADMIN_LABEL_CLS}>
                 Libellé du lien (optionnel)
               </label>
               <input
@@ -387,12 +389,12 @@ export default function AnnouncementModal({
                   setForm((prev) => ({ ...prev, action_label: event.target.value }))
                 }
                 placeholder="Ex. En savoir plus"
-                className={inputCls}
+                className={ADMIN_INPUT_CLS}
               />
             </div>
 
             <div>
-              <label htmlFor="ann-action-url" className={labelCls}>
+              <label htmlFor="ann-action-url" className={ADMIN_LABEL_CLS}>
                 URL d’action (optionnel)
               </label>
               <input
@@ -403,55 +405,54 @@ export default function AnnouncementModal({
                   setForm((prev) => ({ ...prev, action_url: event.target.value }))
                 }
                 placeholder="https://..."
-                className={inputCls}
+                className={`${ADMIN_INPUT_CLS} font-mono text-xs`}
               />
             </div>
           </div>
 
           {/* Options de publication & commentaires */}
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1">
-            <label className="flex items-center gap-2.5 p-3 rounded-xl border border-zinc-200 dark:border-zinc-800 bg-zinc-50/60 dark:bg-zinc-900/40 cursor-pointer text-xs text-zinc-700 dark:text-zinc-200">
+            <label className="flex items-center gap-2.5 p-3 rounded-xl border border-line bg-paper cursor-pointer text-xs font-medium text-ink">
               <input
                 type="checkbox"
                 checked={form.is_published}
                 onChange={(event) =>
                   setForm((prev) => ({ ...prev, is_published: event.target.checked }))
                 }
-                className="rounded border-zinc-300 text-indigo-600 focus:ring-indigo-500"
+                className="size-4 rounded accent-indigo cursor-pointer"
               />
               <span>Publier sur le site</span>
             </label>
 
-            <label className="flex items-center gap-2.5 p-3 rounded-xl border border-zinc-200 dark:border-zinc-800 bg-zinc-50/60 dark:bg-zinc-900/40 cursor-pointer text-xs text-zinc-700 dark:text-zinc-200">
+            <label className="flex items-center gap-2.5 p-3 rounded-xl border border-line bg-paper cursor-pointer text-xs font-medium text-ink">
               <input
                 type="checkbox"
                 checked={form.is_pinned}
                 onChange={(event) =>
                   setForm((prev) => ({ ...prev, is_pinned: event.target.checked }))
                 }
-                className="rounded border-zinc-300 text-indigo-600 focus:ring-indigo-500"
+                className="size-4 rounded accent-indigo cursor-pointer"
               />
               <span>Épingler en haut du fil</span>
             </label>
 
-            <label className="flex items-center gap-2.5 p-3 rounded-xl border border-zinc-200 dark:border-zinc-800 bg-zinc-50/60 dark:bg-zinc-900/40 cursor-pointer text-xs text-zinc-700 dark:text-zinc-200">
+            <label className="flex items-center gap-2.5 p-3 rounded-xl border border-line bg-paper cursor-pointer text-xs font-medium text-ink">
               <input
                 type="checkbox"
                 checked={form.allow_comments}
                 onChange={(event) =>
                   setForm((prev) => ({ ...prev, allow_comments: event.target.checked }))
                 }
-                className="rounded border-zinc-300 text-indigo-600 focus:ring-indigo-500"
+                className="size-4 rounded accent-indigo cursor-pointer"
               />
               <span>Autoriser les commentaires</span>
             </label>
 
             <label
-              className={`flex items-center gap-2.5 p-3 rounded-xl border border-zinc-200 dark:border-zinc-800 bg-zinc-50/60 dark:bg-zinc-900/40 text-xs ${
-                form.allow_comments
-                  ? 'cursor-pointer text-zinc-700 dark:text-zinc-200'
-                  : 'opacity-50 cursor-not-allowed text-zinc-400'
-              }`}
+              className={`flex items-center gap-2.5 p-3 rounded-xl border border-line bg-paper text-xs font-medium ${form.allow_comments
+                  ? 'cursor-pointer text-ink'
+                  : 'opacity-50 cursor-not-allowed text-muted'
+                }`}
             >
               <input
                 type="checkbox"
@@ -460,7 +461,7 @@ export default function AnnouncementModal({
                 onChange={(event) =>
                   setForm((prev) => ({ ...prev, comments_moderated: event.target.checked }))
                 }
-                className="rounded border-zinc-300 text-indigo-600 focus:ring-indigo-500"
+                className="size-4 rounded accent-indigo cursor-pointer"
               />
               <span>Modérer avant affichage public</span>
             </label>
@@ -468,12 +469,12 @@ export default function AnnouncementModal({
         </form>
 
         {/* Footer sticky */}
-        <div className="shrink-0 flex items-center justify-end gap-3 px-5 sm:px-6 py-4 border-t border-zinc-200 dark:border-zinc-800 bg-zinc-50/80 dark:bg-zinc-900/60">
+        <div className="shrink-0 flex items-center justify-end gap-2.5 px-5 sm:px-6 py-4 border-t border-line bg-paper/60">
           <button
             type="button"
             disabled={saving}
-            onClick={onClose}
-            className="px-4 py-2 rounded-xl border border-zinc-200 dark:border-zinc-800 text-sm font-medium text-zinc-700 dark:text-zinc-300 hover:bg-zinc-100 dark:hover:bg-zinc-800 transition-colors cursor-pointer disabled:opacity-50"
+            onClick={handleClose}
+            className={ADMIN_BTN_SECONDARY_CLS}
           >
             Annuler
           </button>
@@ -481,7 +482,7 @@ export default function AnnouncementModal({
             type="submit"
             form="announcement-modal-form"
             disabled={saving}
-            className="inline-flex items-center gap-2 px-5 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-semibold shadow-sm transition-colors cursor-pointer disabled:opacity-60"
+            className={ADMIN_BTN_PRIMARY_CLS}
           >
             {saving
               ? 'Enregistrement...'
@@ -490,6 +491,8 @@ export default function AnnouncementModal({
                 : 'Enregistrer l’annonce'}
           </button>
         </div>
+
+        <FocusGuard onFocus={focusFirst} />
       </div>
     </div>
   )

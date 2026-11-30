@@ -77,9 +77,27 @@ interface RawAdminAnnouncementRow extends DbAnnouncement {
   announcement_comments?: DbAnnouncementComment[] | null
 }
 
-function toListItem(row: RawAnnouncementRow): AnnouncementListItem {
+export function toListItem(row: RawAnnouncementRow): AnnouncementListItem {
   const { announcement_comments, ...rest } = row
   return { ...rest, comments_count: announcement_comments?.[0]?.count ?? 0 }
+}
+
+/**
+ * Trie les commentaires côté modération : commentaires en attente/masqués
+ * en priorité, puis des plus récents aux plus anciens.
+ */
+export function sortModerationComments(
+  comments: DbAnnouncementComment[]
+): DbAnnouncementComment[] {
+  return [...comments].sort((a, b) => {
+    if (a.is_approved !== b.is_approved) {
+      return a.is_approved ? 1 : -1
+    }
+    const timeA = new Date(a.created_at).getTime()
+    const timeB = new Date(b.created_at).getTime()
+    if (Number.isNaN(timeA) || Number.isNaN(timeB)) return 0
+    return timeB - timeA
+  })
 }
 
 export interface SaveAnnouncementInput {
@@ -110,6 +128,7 @@ export const announcementService = {
           .from('announcements')
           .select('*, announcement_comments(count)')
           .eq('is_published', true)
+          .eq('announcement_comments.is_approved', true)
           .order('is_pinned', { ascending: false })
           .order('created_at', { ascending: false })
 
@@ -174,6 +193,7 @@ export const announcementService = {
         .from('announcement_comments')
         .select(COMMENT_COLUMNS)
         .eq('announcement_id', announcementId)
+        .eq('is_approved', true)
         .order('created_at', { ascending: true })
         .range(offset, offset + limit) // limit + 1 lignes pour détecter la suite
 
@@ -313,17 +333,74 @@ export const announcementService = {
     }
 
     try {
-      const { data, error } = await supabase.rpc('post_announcement_comment', {
+      const visitorId = getOrCreateVisitorId()
+      const honeypotValue = payload.website ?? ''
+      const isMissingRpcOrParam = (rpcErr: { code?: string; message?: string } | null): boolean => {
+        if (!rpcErr) return false
+        if (rpcErr.code === 'PGRST202') return true
+        const msg = (rpcErr.message || '').toLowerCase()
+        return (
+          msg.includes('post_announcement_comment') ||
+          msg.includes('p_website') ||
+          msg.includes('could not find the function')
+        )
+      }
+
+      let { data, error } = await supabase.rpc('post_announcement_comment', {
         p_announcement_id: announcementId,
         p_author_name: validation.data.author_name,
         p_content: validation.data.content,
-        p_visitor_id: getOrCreateVisitorId(),
-        p_website: payload.website ?? '',
+        p_visitor_id: visitorId,
+        p_website: honeypotValue,
       })
 
+      // Compatibilité immédiate avec les bases utilisant encore le paramètre p_website_honeypot
+      if (error && isMissingRpcOrParam(error)) {
+        const retryRpc = await supabase.rpc('post_announcement_comment', {
+          p_announcement_id: announcementId,
+          p_author_name: validation.data.author_name,
+          p_content: validation.data.content,
+          p_visitor_id: visitorId,
+          p_website_honeypot: honeypotValue,
+        })
+        data = retryRpc.data
+        error = retryRpc.error
+      }
+
       if (error) {
-        // Si la RPC post_announcement_comment n'est pas encore créée en base, fallback sur l'insertion directe
-        if (error.code === 'PGRST202' || (error.message && error.message.includes('post_announcement_comment'))) {
+        // Repli direct si la RPC est absente : respecte le honeypot, la fermeture et comments_moderated
+        if (isMissingRpcOrParam(error)) {
+          if (honeypotValue.trim().length > 0) {
+            return {
+              ok: false,
+              status: 'link_rejected',
+              comment: null,
+              message: COMMENT_STATUS_MESSAGES.link_rejected,
+            }
+          }
+
+          const { data: annRow, error: annErr } = await supabase
+            .from('announcements')
+            .select('allow_comments, is_published, comments_moderated')
+            .eq('id', announcementId)
+            .maybeSingle()
+
+          const annMeta = annRow as {
+            allow_comments?: boolean
+            is_published?: boolean
+            comments_moderated?: boolean
+          } | null
+
+          if (annErr || !annMeta || !annMeta.is_published || !annMeta.allow_comments) {
+            return {
+              ok: false,
+              status: 'closed',
+              comment: null,
+              message: COMMENT_STATUS_MESSAGES.closed,
+            }
+          }
+
+          const isModerated = Boolean(annMeta.comments_moderated)
           const { data: directComment, error: directErr } = await supabase
             .from('announcement_comments')
             .insert([
@@ -331,7 +408,7 @@ export const announcementService = {
                 announcement_id: announcementId,
                 author_name: validation.data.author_name,
                 content: validation.data.content,
-                is_approved: true,
+                is_approved: !isModerated,
               },
             ])
             .select()
@@ -339,6 +416,14 @@ export const announcementService = {
 
           if (!directErr && directComment) {
             invalidateCache('announcements')
+            if (isModerated) {
+              return {
+                ok: true,
+                status: 'pending',
+                comment: null,
+                message: COMMENT_STATUS_MESSAGES.pending,
+              }
+            }
             return {
               ok: true,
               status: 'ok',
@@ -381,11 +466,21 @@ export const announcementService = {
     isApproved: boolean
   ): Promise<{ ok: boolean; error?: string }> {
     try {
-      const { error } = await supabase
+      const { data, error } = await supabase
         .from('announcement_comments')
         .update({ is_approved: isApproved })
         .eq('id', commentId)
-      if (error) return { ok: false, error: error.message }
+        .select('id')
+
+      if (error) {
+        return { ok: false, error: formatSupabaseError(error, 'Erreur modération commentaire') }
+      }
+      if (!Array.isArray(data) || data.length === 0) {
+        return {
+          ok: false,
+          error: 'Action refusée ou commentaire introuvable. Vérifiez votre session administrateur.',
+        }
+      }
       invalidateCache('announcements')
       return { ok: true }
     } catch (err: unknown) {
@@ -396,10 +491,52 @@ export const announcementService = {
     }
   },
 
+  async approveAllPendingComments(
+    announcementId: string
+  ): Promise<{ ok: boolean; count: number; error?: string }> {
+    try {
+      const { data, error } = await supabase
+        .from('announcement_comments')
+        .update({ is_approved: true })
+        .eq('announcement_id', announcementId)
+        .eq('is_approved', false)
+        .select('id')
+
+      if (error) {
+        return {
+          ok: false,
+          count: 0,
+          error: formatSupabaseError(error, 'Erreur approbation groupée'),
+        }
+      }
+      invalidateCache('announcements')
+      return { ok: true, count: Array.isArray(data) ? data.length : 0 }
+    } catch (err: unknown) {
+      return {
+        ok: false,
+        count: 0,
+        error: err instanceof Error ? err.message : 'Erreur approbation groupée',
+      }
+    }
+  },
+
   async deleteAnnouncementComment(commentId: string): Promise<{ ok: boolean; error?: string }> {
     try {
-      const { error } = await supabase.from('announcement_comments').delete().eq('id', commentId)
-      if (error) return { ok: false, error: error.message }
+      const { data, error } = await supabase
+        .from('announcement_comments')
+        .delete()
+        .eq('id', commentId)
+        .select('id')
+
+      if (error) {
+        return { ok: false, error: formatSupabaseError(error, 'Erreur suppression commentaire') }
+      }
+      if (!Array.isArray(data) || data.length === 0) {
+        return {
+          ok: false,
+          error: 'Suppression refusée ou commentaire introuvable. Vérifiez votre session administrateur.',
+        }
+      }
       invalidateCache('announcements')
       return { ok: true }
     } catch (err: unknown) {

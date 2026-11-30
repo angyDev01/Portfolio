@@ -22,12 +22,12 @@ export default function ProjectCoverBadges({
   return (
     <div className={wrapperClass}>
       {isFeatured && (
-        <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-indigo text-indigo-fg text-xs font-semibold shadow-sm">
+        <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-indigo text-indigo-fg text-[11px] font-semibold shadow-sm">
           <span>À la une</span>
         </span>
       )}
       {isInProgress && (
-        <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-mango text-mango-fg text-xs font-semibold shadow-sm">
+        <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-mango text-mango-fg text-[11px] font-semibold shadow-sm">
           <span className="size-1.5 rounded-full bg-mango-fg shrink-0" aria-hidden="true" />
           <span>En cours</span>
         </span>

@@ -3,6 +3,7 @@ import { createPortal } from 'react-dom'
 import { Link } from 'react-router-dom'
 import type { DbProject } from '../types/database'
 import Icon from './Icon'
+import BrowserFrame from './BrowserFrame'
 import ProjectCoverBadges from './ProjectCoverBadges'
 import RichText from './RichText'
 import ShareButton from './ShareButton'
@@ -75,6 +76,16 @@ export default function ProjectDetailModal({
 
   const safeDemoUrl = demo_url && isSafeUrl(demo_url) ? sanitizeUrl(demo_url, '') : ''
   const internalDemoPath = safeDemoUrl ? resolveInternalPortfolioPath(safeDemoUrl) : null
+  const previewHost = (() => {
+    if (safeDemoUrl) {
+      try {
+        return new URL(safeDemoUrl).host
+      } catch {
+        // Repli sur le slug projet
+      }
+    }
+    return `projets/${slug}`
+  })()
 
   return createPortal(
     <div
@@ -109,7 +120,7 @@ export default function ProjectDetailModal({
             </span>
 
             {category && (
-              <span className="px-2 py-0.5 rounded-md bg-paper border border-line text-ink">
+              <span className="px-2.5 py-0.5 rounded-full bg-paper border border-line text-ink">
                 {category}
               </span>
             )}
@@ -133,7 +144,7 @@ export default function ProjectDetailModal({
         {/* Corps scrollable */}
         <div className="overflow-y-auto px-5 sm:px-8 pt-5 sm:pt-6 pb-safe">
           {cover && !coverFailed && (
-            <div className="relative aspect-video w-full rounded-lg border border-line bg-paper overflow-hidden mb-6">
+            <BrowserFrame label={previewHost} className="mb-6">
               <img
                 src={cover}
                 alt={title}
@@ -141,7 +152,7 @@ export default function ProjectDetailModal({
                 className="w-full h-full object-contain object-center"
               />
               <ProjectCoverBadges isFeatured={is_featured} status={status} />
-            </div>
+            </BrowserFrame>
           )}
 
           <h2

@@ -1,4 +1,5 @@
 import { useState, type FormEvent, type ReactElement } from 'react'
+import { Link } from 'react-router-dom'
 import { portfolioService } from '../../services/portfolioService'
 import type { DirectMessagePayload } from '../../types/database'
 import { directMessageSchema, getZodErrorMessage } from '../../utils/security'
@@ -143,6 +144,14 @@ export default function DirectMessageForm({
             <span>{submitting ? 'Transmission...' : 'Envoyer le message'}</span>
             <Icon name="send" className="size-4" />
           </button>
+
+          <p className="text-[11px] text-muted text-center leading-relaxed">
+            En envoyant ce message, vous acceptez notre{' '}
+            <Link to="/confidentialite" className="text-indigo hover:underline underline-offset-2">
+              politique de confidentialité
+            </Link>
+            . Vos coordonnées sont exclusivement utilisées pour vous répondre.
+          </p>
 
           {feedback && (
             <div

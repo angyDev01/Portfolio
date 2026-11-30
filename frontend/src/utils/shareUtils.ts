@@ -2,6 +2,7 @@ import { stripRichLinks } from './richText'
 import { isSafeUrl } from './urlSecurity'
 
 export const PWA_ICON_PATH = '/pwa-512x512.png'
+export const DEFAULT_OG_CARD_PATH = '/og-default.png'
 
 const configuredSiteUrl =
   typeof import.meta !== 'undefined'
@@ -13,7 +14,15 @@ export const DEFAULT_PUBLIC_ORIGIN =
     ? configuredSiteUrl.replace(/\/+$/, '')
     : 'https://portfolio-vs28.vercel.app'
 
-export type ShareItemKind = 'project' | 'announcement' | 'poll' | 'profile'
+export type ShareItemKind = 'project' | 'announcement' | 'poll' | 'profile' | 'credentials'
+
+export type SharePlatform = 'whatsapp' | 'linkedin' | 'x' | 'facebook' | 'telegram' | 'discord'
+
+export interface ShareCredentialPreview {
+  title: string
+  issuer: string
+  kindLabel?: string
+}
 
 export interface ShareItem {
   kind: ShareItemKind
@@ -29,6 +38,11 @@ export interface ShareItem {
   avatarUrl?: string | null
   authorName?: string
   metaItems?: string[]
+  tags?: string[]
+  options?: string[]
+  credentialItems?: ShareCredentialPreview[]
+  dateLabel?: string
+  previewHost?: string
 }
 
 export function stripUrlHash(url?: string | null): string {
@@ -76,16 +90,24 @@ export function resolveShareImage(
   return { url: PWA_ICON_PATH, isFallbackIcon: true }
 }
 
-export function buildShareUrl(item: ShareItem, origin?: string): string {
+export function resolvePublicOrigin(origin?: string): string {
   let rawBase = origin?.trim()
   if (!rawBase) {
-    if (typeof window !== 'undefined' && window.location?.origin && !isLocalHostname(window.location.hostname)) {
+    if (
+      typeof window !== 'undefined' &&
+      window.location?.origin &&
+      !isLocalHostname(window.location.hostname)
+    ) {
       rawBase = window.location.origin
     } else {
       rawBase = DEFAULT_PUBLIC_ORIGIN
     }
   }
-  const base = rawBase.replace(/\/+$/, '')
+  return rawBase.replace(/\/+$/, '')
+}
+
+export function buildShareUrl(item: ShareItem, origin?: string): string {
+  const base = resolvePublicOrigin(origin)
 
   if (item.kind === 'project') {
     const ref = (item.slug || item.id || '').trim()
@@ -102,7 +124,34 @@ export function buildShareUrl(item: ShareItem, origin?: string): string {
     return ref ? `${base}/s/sondage/${encodeURIComponent(ref)}` : `${base}/actualites`
   }
 
+  if (item.kind === 'credentials') {
+    return `${base}/s/parcours`
+  }
+
   return `${base}/s/profil`
+}
+
+export function buildOgImageUrl(
+  item: ShareItem,
+  origin?: string,
+  theme: 'dark' | 'light' = 'dark'
+): string {
+  const base = resolvePublicOrigin(origin)
+  const params = new URLSearchParams({ type: item.kind })
+
+  if (item.kind === 'project') {
+    const ref = (item.slug || item.id || '').trim()
+    if (ref) params.set('id', ref)
+  } else if (item.kind === 'announcement' || item.kind === 'poll') {
+    const ref = (item.id || '').trim()
+    if (ref) params.set('id', ref)
+  }
+
+  if (theme === 'light') {
+    params.set('theme', 'light')
+  }
+
+  return `${base}/api/og?${params.toString()}`
 }
 
 export function truncateShareExcerpt(text?: string, maxLen = 140): string {
@@ -124,11 +173,67 @@ export function buildWhatsAppText(item: ShareItem, shareUrl: string): string {
   return lines.join('\n\n')
 }
 
+export function buildPlatformShareText(
+  item: ShareItem,
+  platform: SharePlatform,
+  shareUrl: string
+): string {
+  if (platform === 'whatsapp') {
+    return buildWhatsAppText(item, shareUrl)
+  }
+
+  const badgeLine = [item.badge, item.secondaryBadge].filter(Boolean).join(' · ')
+
+  if (platform === 'linkedin') {
+    const header = badgeLine ? `${item.title} — ${badgeLine}` : item.title
+    const excerpt = truncateShareExcerpt(item.description || item.subtitle, 190)
+    const lines = [header]
+    if (excerpt && excerpt !== item.title) lines.push(excerpt)
+    lines.push(shareUrl)
+    lines.push('#FullStack #React #TypeScript #WebDev')
+    return lines.join('\n\n')
+  }
+
+  if (platform === 'x') {
+    const excerpt = truncateShareExcerpt(item.description || item.subtitle, 110)
+    const prefix = item.badge ? `[${item.badge}] ` : ''
+    const headline = `${prefix}${item.title}`
+    const body = excerpt && excerpt !== item.title ? `${headline} — ${excerpt}` : headline
+    return `${truncateShareExcerpt(body, 210)}\n\n${shareUrl} #FullStack #WebDev`
+  }
+
+  const header = badgeLine ? `**${item.title}** (${badgeLine})` : item.title
+  const excerpt = truncateShareExcerpt(item.description || item.subtitle, 160)
+  const lines = [platform === 'discord' ? header : item.title]
+  if (excerpt && excerpt !== item.title) lines.push(excerpt)
+  lines.push(shareUrl)
+  return lines.join('\n\n')
+}
+
 export function buildWhatsAppChatUrl(text: string): string {
   return `https://api.whatsapp.com/send?text=${encodeURIComponent(text)}`
 }
 
-export function buildShareFilename(item: ShareItem, format: 'status' | 'card'): string {
+export function buildLinkedInShareUrl(shareUrl: string): string {
+  return `https://www.linkedin.com/sharing/share-offsite/?url=${encodeURIComponent(shareUrl)}`
+}
+
+export function buildXShareUrl(text: string, shareUrl: string): string {
+  return `https://twitter.com/intent/tweet?text=${encodeURIComponent(text)}&url=${encodeURIComponent(shareUrl)}`
+}
+
+export function buildFacebookShareUrl(shareUrl: string): string {
+  return `https://www.facebook.com/sharer/sharer.php?u=${encodeURIComponent(shareUrl)}`
+}
+
+export function buildTelegramShareUrl(shareUrl: string, text: string): string {
+  return `https://t.me/share/url?url=${encodeURIComponent(shareUrl)}&text=${encodeURIComponent(text)}`
+}
+
+export function buildShareFilename(
+  item: ShareItem,
+  format: 'status' | 'card' | 'square'
+): string {
   const slugBase = (item.slug || item.title || item.kind)
     .toLowerCase()
     .normalize('NFD')
@@ -136,6 +241,7 @@ export function buildShareFilename(item: ShareItem, format: 'status' | 'card'): 
     .replace(/[^a-z0-9]+/g, '-')
     .replace(/^-+|-+$/g, '')
     .slice(0, 48)
-  const suffix = format === 'status' ? 'whatsapp-statut' : 'carte'
+  const suffix =
+    format === 'status' ? 'whatsapp-statut' : format === 'square' ? 'carre' : 'carte'
   return `${slugBase || 'partage'}-${suffix}.png`
 }

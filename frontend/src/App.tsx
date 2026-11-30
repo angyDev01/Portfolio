@@ -11,8 +11,12 @@ import { trackVisit } from './utils/visitorTracker'
 
 const ProjectsPage = lazy(() => import('./pages/ProjectsPage'))
 const SkillsPage = lazy(() => import('./pages/SkillsPage'))
+const CredentialsPage = lazy(() => import('./pages/CredentialsPage'))
 const UpdatesPage = lazy(() => import('./pages/UpdatesPage'))
 const ContactPage = lazy(() => import('./pages/ContactPage'))
+const LegalNoticePage = lazy(() => import('./pages/legal/LegalNoticePage'))
+const PrivacyPolicyPage = lazy(() => import('./pages/legal/PrivacyPolicyPage'))
+const TermsPage = lazy(() => import('./pages/legal/TermsPage'))
 const AdminLoginPage = lazy(() => import('./pages/AdminLoginPage'))
 const DashboardPage = lazy(() => import('./pages/DashboardPage'))
 const NotFoundPage = lazy(() => import('./pages/NotFoundPage'))
@@ -74,6 +78,13 @@ const ROUTE_SEO: Record<string, RouteMeta> = {
     robots: 'index, follow',
     trackable: true,
   },
+  '/parcours': {
+    title: 'Parcours, Diplômes & Certifications | Yao Jean Angoa (Angy)',
+    description: 'Cursus universitaire, diplômes et certifications professionnelles validées de Yao Jean Angoa.',
+    canonical: 'https://portfolio-vs28.vercel.app/parcours',
+    robots: 'index, follow',
+    trackable: true,
+  },
   '/actualites': {
     title: 'Actualités, Projets en cours & Sondages | Yao Jean Angoa (Angy)',
     description: "Suivez mes projets en préparation, événements à venir, commentaires et sondages communautaires.",
@@ -85,6 +96,27 @@ const ROUTE_SEO: Record<string, RouteMeta> = {
     title: 'Contact & Échange | Yao Jean Angoa (Angy)',
     description: "Prendre contact avec Yao Jean Angoa (Angy) pour une mission, une opportunité ou un échange technique. Réponse sous 24h.",
     canonical: 'https://portfolio-vs28.vercel.app/contact',
+    robots: 'index, follow',
+    trackable: true,
+  },
+  '/mentions-legales': {
+    title: 'Mentions Légales | Yao Jean Angoa (Angy)',
+    description: "Mentions légales, informations sur l'éditeur et l'hébergement du portfolio de Yao Jean Angoa.",
+    canonical: 'https://portfolio-vs28.vercel.app/mentions-legales',
+    robots: 'index, follow',
+    trackable: true,
+  },
+  '/confidentialite': {
+    title: 'Politique de Confidentialité | Yao Jean Angoa (Angy)',
+    description: 'Engagement de protection des données, gestion sobre des messages et absence de traceurs intrusifs.',
+    canonical: 'https://portfolio-vs28.vercel.app/confidentialite',
+    robots: 'index, follow',
+    trackable: true,
+  },
+  '/conditions-utilisation': {
+    title: 'Conditions d’Utilisation | Yao Jean Angoa (Angy)',
+    description: 'Modalités d’accès, règles de bonne conduite et conditions d’usage du portfolio.',
+    canonical: 'https://portfolio-vs28.vercel.app/conditions-utilisation',
     robots: 'index, follow',
     trackable: true,
   },
@@ -123,7 +155,7 @@ function prefersReducedMotion(): boolean {
   )
 }
 
-// Défilement automatique, ancre /a-propos, Analytics et SEO dynamique
+// Défilement automatique, gestion des ancres, Analytics anonymisé et SEO dynamique par route
 function PageWatcher(): null {
   const { pathname, hash } = useLocation()
   const navigate = useNavigate()
@@ -134,6 +166,7 @@ function PageWatcher(): null {
       ROUTE_SEO[cleanPath] ??
       (cleanPath.startsWith('/admin/') || cleanPath === '/admin' ? ADMIN_META : NOT_FOUND_META)
 
+    // 1. Mise à jour des métadonnées SEO et balises OpenGraph/Twitter
     document.title = meta.title
     setMetaContent('meta[name="description"]', 'content', meta.description)
     setMetaContent('meta[name="robots"]', 'content', meta.robots)
@@ -154,10 +187,12 @@ function PageWatcher(): null {
       setMetaContent('meta[property="og:url"]', 'content', meta.canonical)
     }
 
+    // 2. Comptabilisation discrète de visite (exclut admin et doublons 24h)
     if (meta.trackable) {
       trackVisit(cleanPath)
     }
 
+    // 3. Gestion du défilement : vers l'ancre ciblée ou retour en haut de page
     const targetId = cleanPath === '/a-propos' ? 'about' : hash ? hash.slice(1) : ''
     const scrollBehavior: ScrollBehavior = prefersReducedMotion() ? 'auto' : 'smooth'
 
@@ -166,6 +201,7 @@ function PageWatcher(): null {
       return undefined
     }
 
+    // Interrompt le défilement programmé si l'utilisateur interagit activement
     let cancelled = false
     const cancelOnUserScroll = (): void => {
       cancelled = true
@@ -224,7 +260,7 @@ function PageWatcher(): null {
 function ShareRedirect({
   kind,
 }: {
-  kind: 'project' | 'announcement' | 'poll' | 'profile'
+  kind: 'project' | 'announcement' | 'poll' | 'profile' | 'credentials'
 }): ReactElement {
   const { id } = useParams<{ id: string }>()
   if (kind === 'project' && id) {
@@ -236,12 +272,16 @@ function ShareRedirect({
   if (kind === 'poll' && id) {
     return <Navigate to={`/actualites?sondage=${encodeURIComponent(id)}`} replace />
   }
+  if (kind === 'credentials') {
+    return <Navigate to="/parcours" replace />
+  }
   return <Navigate to="/" replace />
 }
 
 function MainLayout(): ReactElement {
   const { pathname } = useLocation()
-  const isAdminLogin = normalizePath(pathname) === '/admin/login'
+  const cleanPath = normalizePath(pathname)
+  const isAdminArea = cleanPath === '/admin' || cleanPath.startsWith('/admin/')
 
   const skipToMain = (e: MouseEvent<HTMLAnchorElement>): void => {
     e.preventDefault()
@@ -258,8 +298,8 @@ function MainLayout(): ReactElement {
         Aller au contenu principal
       </a>
 
-      {/* Navbar visible partout sauf sur la page de connexion dédiée */}
-      {!isAdminLogin && <Navbar />}
+      {/* Navbar visible partout sauf dans l'espace d'administration dédié */}
+      {!isAdminArea && <Navbar />}
 
       {/* Conteneur principal routé */}
       <main id="main" tabIndex={-1} className="flex-1 focus:outline-none">
@@ -270,8 +310,12 @@ function MainLayout(): ReactElement {
             <Route path="/a-propos" element={<HomePage />} />
             <Route path="/projets" element={<ProjectsPage />} />
             <Route path="/competences" element={<SkillsPage />} />
+            <Route path="/parcours" element={<CredentialsPage />} />
             <Route path="/actualites" element={<UpdatesPage />} />
             <Route path="/contact" element={<ContactPage />} />
+            <Route path="/mentions-legales" element={<LegalNoticePage />} />
+            <Route path="/confidentialite" element={<PrivacyPolicyPage />} />
+            <Route path="/conditions-utilisation" element={<TermsPage />} />
 
             {/* Connexion Admin */}
             <Route path="/admin/login" element={<AdminLoginPage />} />
@@ -302,6 +346,7 @@ function MainLayout(): ReactElement {
             <Route path="/s/actualite/:id" element={<ShareRedirect kind="announcement" />} />
             <Route path="/s/sondage/:id" element={<ShareRedirect kind="poll" />} />
             <Route path="/s/profil" element={<ShareRedirect kind="profile" />} />
+            <Route path="/s/parcours" element={<ShareRedirect kind="credentials" />} />
 
             {/* Page 404 */}
             <Route path="*" element={<NotFoundPage />} />
@@ -309,11 +354,11 @@ function MainLayout(): ReactElement {
         </Suspense>
       </main>
 
-      {/* Bouton retour en haut de page */}
-      <BackToTop />
+      {/* Bouton retour en haut de page (pages publiques) */}
+      {!isAdminArea && <BackToTop />}
 
-      {/* Footer avec le déclencheur tactile secret */}
-      {!isAdminLogin && <Footer />}
+      {/* Footer avec le déclencheur tactile secret (pages publiques) */}
+      {!isAdminArea && <Footer />}
     </div>
   )
 }

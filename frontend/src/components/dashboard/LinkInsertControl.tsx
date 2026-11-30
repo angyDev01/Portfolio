@@ -20,7 +20,7 @@ export default function LinkInsertControl({
   label,
   htmlFor,
   required = false,
-  labelClassName = 'text-xs font-medium text-zinc-700 dark:text-zinc-300',
+  labelClassName = 'text-xs font-medium text-ink',
   fieldRef,
   value,
   onChange,
@@ -104,7 +104,7 @@ export default function LinkInsertControl({
       <div className="flex flex-wrap items-center justify-between gap-2 mb-1.5">
         <label htmlFor={htmlFor} className={labelClassName}>
           {label}
-          {required && <span className="text-red-500"> *</span>}
+          {required && <span className="text-rose-500"> *</span>}
         </label>
 
         <button
@@ -113,8 +113,8 @@ export default function LinkInsertControl({
           aria-expanded={open}
           className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg border text-[11px] font-medium transition-colors cursor-pointer ${
             open
-              ? 'bg-indigo-500/10 border-indigo-500/40 text-indigo-600 dark:text-indigo-400'
-              : 'bg-zinc-100 dark:bg-zinc-900 border-zinc-200 dark:border-zinc-800 text-zinc-600 dark:text-zinc-300 hover:border-indigo-500/40 hover:text-indigo-600 dark:hover:text-indigo-400'
+              ? 'bg-indigo/10 border-indigo/40 text-indigo'
+              : 'bg-paper border-line text-muted hover:border-indigo/40 hover:text-indigo'
           }`}
         >
           <Icon name="link" className="size-3" />
@@ -123,10 +123,10 @@ export default function LinkInsertControl({
       </div>
 
       {open && (
-        <div className="mb-2.5 p-3 rounded-xl border border-indigo-500/30 bg-indigo-500/5 space-y-2.5">
+        <div className="mb-2.5 p-3 rounded-xl border border-indigo/30 bg-indigo/5 space-y-2.5">
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
             <div>
-              <label className="block text-[11px] font-medium text-zinc-600 dark:text-zinc-300 mb-1">
+              <label className="block text-[11px] font-medium text-muted mb-1">
                 Texte affiché (optionnel)
               </label>
               <input
@@ -135,12 +135,12 @@ export default function LinkInsertControl({
                 onChange={(event) => setLinkLabel(event.target.value)}
                 onKeyDown={handlePanelKeyDown}
                 placeholder="Ex. Voir la démo"
-                className="w-full px-3 py-1.5 rounded-lg bg-white dark:bg-zinc-950 border border-zinc-200 dark:border-zinc-800 text-xs text-zinc-900 dark:text-zinc-100 placeholder:text-zinc-400 focus:outline-none focus:border-indigo-500"
+                className="w-full px-3 py-1.5 rounded-lg bg-surface border border-line text-xs text-ink placeholder:text-muted/60 focus:outline-none focus:border-indigo"
               />
             </div>
 
             <div>
-              <label className="block text-[11px] font-medium text-zinc-600 dark:text-zinc-300 mb-1">
+              <label className="block text-[11px] font-medium text-muted mb-1">
                 URL ou page interne *
               </label>
               <input
@@ -153,22 +153,20 @@ export default function LinkInsertControl({
                 onKeyDown={handlePanelKeyDown}
                 placeholder="https://... ou /projets"
                 autoFocus
-                className={`w-full px-3 py-1.5 rounded-lg bg-white dark:bg-zinc-950 border text-xs text-zinc-900 dark:text-zinc-100 placeholder:text-zinc-400 focus:outline-none font-mono ${
+                className={`w-full px-3 py-1.5 rounded-lg bg-surface border text-xs text-ink placeholder:text-muted/60 focus:outline-none font-mono ${
                   urlTrimmed && !isUrlPreviewValid
                     ? 'border-amber-500/60 focus:border-amber-500'
-                    : 'border-zinc-200 dark:border-zinc-800 focus:border-indigo-500'
+                    : 'border-line focus:border-indigo'
                 }`}
               />
             </div>
           </div>
 
-          {error && (
-            <p className="text-[11px] text-red-600 dark:text-red-400">{error}</p>
-          )}
+          {error && <p className="text-[11px] text-rose-600 dark:text-rose-400">{error}</p>}
 
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <span className="text-[11px] text-zinc-500 dark:text-zinc-400">
-              URL directe (`https://...`) ou format `[texte](url)` acceptés.
+            <span className="text-[11px] text-muted">
+              URL directe (https://...) ou [texte](url) acceptés.
             </span>
 
             <div className="flex items-center gap-2">
@@ -178,14 +176,14 @@ export default function LinkInsertControl({
                   setOpen(false)
                   setError(null)
                 }}
-                className="px-2.5 py-1 rounded-lg border border-zinc-200 dark:border-zinc-800 text-[11px] text-zinc-600 dark:text-zinc-300 hover:bg-zinc-100 dark:hover:bg-zinc-800 cursor-pointer"
+                className="px-2.5 py-1 rounded-lg border border-line text-[11px] text-muted hover:text-ink hover:bg-surface-elevated cursor-pointer"
               >
                 Annuler
               </button>
               <button
                 type="button"
                 onClick={handleInsert}
-                className="inline-flex items-center gap-1 px-3 py-1 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-[11px] font-semibold transition-colors cursor-pointer"
+                className="inline-flex items-center gap-1 px-3 py-1 rounded-lg bg-indigo hover:bg-indigo-hover text-indigo-fg text-[11px] font-medium transition-colors cursor-pointer"
               >
                 <Icon name="plus" className="size-3" />
                 <span>Insérer</span>

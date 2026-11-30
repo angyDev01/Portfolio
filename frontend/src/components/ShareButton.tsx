@@ -44,7 +44,7 @@ export default function ShareButton({
       <button
         type="button"
         onClick={handleClick}
-        aria-label={`Partager ${item.title} sur WhatsApp`}
+        aria-label={`Partager ${item.title}`}
         className={
           className ||
           `btn-tactile inline-flex items-center justify-center gap-1.5 min-h-[44px] sm:min-h-0 -my-2 sm:my-0 px-1.5 sm:px-0 sm:py-1.5 text-muted hover:text-indigo transition-colors cursor-pointer ${compact ? 'text-xs' : 'text-sm'

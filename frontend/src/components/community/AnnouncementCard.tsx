@@ -57,18 +57,22 @@ export default function AnnouncementCard({
   const [commentsOpen, setCommentsOpen] = useState(defaultExpanded)
   const initialComments =
     'comments' in announcement && Array.isArray(announcement.comments)
-      ? announcement.comments
+      ? announcement.comments.filter((c) => c.is_approved)
       : null
   const initialCount =
     'comments_count' in announcement
       ? announcement.comments_count
-      : (announcement.comments?.length ?? 0)
+      : (initialComments?.length ?? 0)
 
   const [comments, setComments] = useState<DbAnnouncementComment[]>(initialComments ?? [])
   const [commentsLoaded, setCommentsLoaded] = useState<boolean>(initialComments !== null)
   const [loadingComments, setLoadingComments] = useState<boolean>(false)
   const [hasMoreComments, setHasMoreComments] = useState<boolean>(false)
   const [commentsCount, setCommentsCount] = useState<number>(initialCount)
+
+  useEffect(() => {
+    setCommentsCount(initialCount)
+  }, [initialCount])
 
   const loadComments = useCallback(async () => {
     if (loadingComments) return
@@ -77,6 +81,9 @@ export default function AnnouncementCard({
       const res = await portfolioService.getAnnouncementComments(announcement.id)
       setComments(res.comments)
       setHasMoreComments(res.hasMore)
+      if (!res.hasMore) {
+        setCommentsCount(res.comments.length)
+      }
       setCommentsLoaded(true)
     } finally {
       setLoadingComments(false)
@@ -107,16 +114,16 @@ export default function AnnouncementCard({
   }
 
   return (
-    <article className="rounded-xl bg-surface border border-line p-6 sm:p-8 transition-colors">
+    <article className="rounded-xl bg-surface border border-line hover:border-indigo/30 p-6 sm:p-8 transition-colors">
       <div className="flex flex-wrap items-center justify-between gap-3 mb-4">
         <div className="flex flex-wrap items-center gap-2.5">
           <span
-            className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md border text-xs font-medium ${kindMeta.tone}`}
+            className={`inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full border text-xs font-medium ${kindMeta.tone}`}
           >
             {kindMeta.label}
           </span>
           {announcement.is_pinned && (
-            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md border border-mango/40 bg-mango/10 text-ink text-[11px] font-medium">
+            <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full border border-mango/40 bg-mango/10 text-ink text-[11px] font-medium">
               ★ Épinglé
             </span>
           )}
@@ -218,6 +225,7 @@ export default function AnnouncementCard({
             allowComments={announcement.allow_comments}
             commentsModerated={announcement.comments_moderated}
             comments={comments}
+            totalCount={commentsCount}
             loading={loadingComments}
             hasMore={hasMoreComments}
             onLoadMore={handleLoadMore}

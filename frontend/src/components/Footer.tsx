@@ -117,6 +117,12 @@ export default function Footer(): ReactElement {
               Compétences
             </Link>
             <Link
+              to="/parcours"
+              className="inline-flex items-center justify-center min-h-[44px] min-w-[44px] px-1 sm:min-h-0 sm:min-w-0 sm:px-0 sm:py-1 hover:text-ink transition-colors"
+            >
+              Parcours
+            </Link>
+            <Link
               to="/actualites"
               className="inline-flex items-center justify-center min-h-[44px] min-w-[44px] px-1 sm:min-h-0 sm:min-w-0 sm:px-0 sm:py-1 hover:text-ink transition-colors"
             >
@@ -127,6 +133,36 @@ export default function Footer(): ReactElement {
               className="inline-flex items-center justify-center min-h-[44px] min-w-[44px] px-1 sm:min-h-0 sm:min-w-0 sm:px-0 sm:py-1 hover:text-ink transition-colors"
             >
               Contact
+            </Link>
+          </nav>
+        </div>
+
+        {/* Ligne légale & conformité RGPD */}
+        <div className="pt-4 border-t border-line/60 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs text-muted">
+          <p className="text-[11px] text-muted/80">
+            Hébergé en conformité avec les standards de sobriété numérique et de protection des données.
+          </p>
+
+          <nav aria-label="Informations légales" className="flex flex-wrap items-center gap-x-2 sm:gap-x-5 gap-y-1 -ml-1 -my-1 sm:ml-0 sm:my-0">
+            <Link
+              to="/mentions-legales"
+              className="inline-flex items-center justify-center min-h-[44px] min-w-[44px] px-1 sm:min-h-0 sm:min-w-0 sm:px-0 sm:py-0.5 text-muted hover:text-indigo transition-colors underline-offset-4 hover:underline"
+            >
+              Mentions légales
+            </Link>
+            <span className="hidden sm:inline text-line" aria-hidden="true">•</span>
+            <Link
+              to="/confidentialite"
+              className="inline-flex items-center justify-center min-h-[44px] min-w-[44px] px-1 sm:min-h-0 sm:min-w-0 sm:px-0 sm:py-0.5 text-muted hover:text-indigo transition-colors underline-offset-4 hover:underline"
+            >
+              Politique de confidentialité
+            </Link>
+            <span className="hidden sm:inline text-line" aria-hidden="true">•</span>
+            <Link
+              to="/conditions-utilisation"
+              className="inline-flex items-center justify-center min-h-[44px] min-w-[44px] px-1 sm:min-h-0 sm:min-w-0 sm:px-0 sm:py-0.5 text-muted hover:text-indigo transition-colors underline-offset-4 hover:underline"
+            >
+              Conditions d’utilisation
             </Link>
           </nav>
         </div>

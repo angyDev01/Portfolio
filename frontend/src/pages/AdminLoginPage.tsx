@@ -84,15 +84,18 @@ export default function AdminLoginPage(): ReactElement {
   }
 
   return (
-    <div className="min-h-screen bg-paper text-muted flex items-center justify-center p-4 transition-colors">
+    <div className="min-h-screen bg-paper atelier-grid-bg text-muted flex items-center justify-center p-4 transition-colors">
       <div className="w-full max-w-sm">
-        <div className="bg-surface border border-line rounded-xl p-7 sm:p-8 text-center transition-colors">
-          <div className="size-11 rounded-md border border-line bg-paper text-indigo flex items-center justify-center mx-auto mb-4">
-            <Icon name="shield" className="size-5" />
+        <div className="bg-surface border border-line rounded-xl p-7 sm:p-8 text-center shadow-sm transition-colors">
+          <div
+            className="size-11 rounded-xl bg-indigo text-indigo-fg text-lg font-extrabold tracking-tight flex items-center justify-center mx-auto mb-4 shadow-xs"
+            aria-hidden="true"
+          >
+            A.
           </div>
 
-          <p className="text-xs font-mono text-indigo mb-1.5">
-            Espace d&apos;administration
+          <p className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-paper border border-line font-mono text-[11px] text-indigo mb-2.5">
+            Atelier · Administration
           </p>
           <h1 className="text-2xl font-bold tracking-[-0.025em] text-ink mb-2">
             Connexion
