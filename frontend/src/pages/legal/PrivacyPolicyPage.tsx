@@ -79,6 +79,14 @@ export default function PrivacyPolicyPage(): ReactElement {
               Le choix du thème (clair ou sombre) est mémorisé exclusivement sur votre appareil via le stockage local (`localStorage`). Aucune donnée relative à cette préférence n’est transmise à un serveur.
             </p>
           </div>
+
+          {/* Notifications Push PWA */}
+          <div className="p-5 rounded-xl bg-surface border border-line space-y-2">
+            <h3 className="font-semibold text-ink">E. Notifications Web Push (optionnelles)</h3>
+            <p className="text-muted leading-relaxed">
+              Si vous activez volontairement les alertes de publication, seuls les identifiants techniques chiffrés fournis par votre navigateur (`endpoint`, clés `p256dh` et `auth`) sont enregistrés afin de vous notifier des nouveaux projets ou annonces. Aucun nom, e-mail ni donnée personnelle n’y est associé, et vous pouvez révoquer cet abonnement à tout moment en un clic depuis la cloche de navigation.
+            </p>
+          </div>
         </div>
       </section>
 

@@ -27,7 +27,8 @@ interface AnnouncementModalProps {
   onSave: (
     editingId: string | null,
     input: SaveAnnouncementInput,
-    coverFile: File | null
+    coverFile: File | null,
+    notifySubscribers?: boolean
   ) => Promise<boolean>
 }
 
@@ -94,6 +95,7 @@ export default function AnnouncementModal({
   const [coverFile, setCoverFile] = useState<File | null>(null)
   const [blobPreviewUrl, setBlobPreviewUrl] = useState<string | null>(null)
   const [formError, setFormError] = useState<string | null>(null)
+  const [notifySubscribers, setNotifySubscribers] = useState<boolean>(false)
 
   const modalRef = useRef<HTMLDivElement | null>(null)
   const fileInputRef = useRef<HTMLInputElement | null>(null)
@@ -111,6 +113,7 @@ export default function AnnouncementModal({
     setCoverFile(null)
     setBlobPreviewUrl(null)
     setFormError(null)
+    setNotifySubscribers(false)
     if (fileInputRef.current) {
       fileInputRef.current.value = ''
     }
@@ -175,7 +178,12 @@ export default function AnnouncementModal({
       is_published: form.is_published,
     }
 
-    const ok = await onSave(announcement?.id ?? null, payload, coverFile)
+    const ok = await onSave(
+      announcement?.id ?? null,
+      payload,
+      coverFile,
+      payload.is_published && notifySubscribers
+    )
     if (ok) {
       onClose()
     }
@@ -464,6 +472,24 @@ export default function AnnouncementModal({
                 className="size-4 rounded accent-indigo cursor-pointer"
               />
               <span>Modérer avant affichage public</span>
+            </label>
+
+            <label
+              className={`sm:col-span-2 flex items-center gap-2.5 p-3 rounded-xl border border-line bg-paper text-xs font-medium select-none ${
+                form.is_published
+                  ? 'cursor-pointer text-ink'
+                  : 'opacity-50 cursor-not-allowed text-muted'
+              }`}
+            >
+              <input
+                type="checkbox"
+                disabled={!form.is_published}
+                checked={form.is_published && notifySubscribers}
+                onChange={(event) => setNotifySubscribers(event.target.checked)}
+                className="size-4 rounded accent-indigo cursor-pointer"
+              />
+              <Icon name="bell" className="size-3.5 text-indigo shrink-0" />
+              <span>Notifier les abonnés PWA lors de la publication</span>
             </label>
           </div>
         </form>

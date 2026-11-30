@@ -17,6 +17,8 @@ import type {
 } from '../types/database'
 import type { SaveAnnouncementInput } from '../services/announcementService'
 import type { CreatePollInput } from '../services/pollService'
+import { sendAdminPushNotification } from '../services/pushService'
+import { stripRichLinks } from '../utils/richText'
 import {
   type BannerPosition,
   stripBannerPosition,
@@ -376,7 +378,8 @@ export function useDashboardData() {
       editingId: string | null,
       projectData: ProjectFormData,
       selectedSkills: string[],
-      newCoverFile: File | null
+      newCoverFile: File | null,
+      notifySubscribers = false
     ): Promise<boolean> => {
       setSavingProject(true)
       try {
@@ -408,7 +411,20 @@ export function useDashboardData() {
             selectedSkills
           )
           if (res.ok) {
-            showToast('success', 'Projet modifié avec succès.')
+            let toastMsg = 'Projet modifié avec succès.'
+            if (notifySubscribers) {
+              const pushRes = await sendAdminPushNotification({
+                topic: 'projects',
+                title: `Projet mis à jour : ${finalProjectData.title}`,
+                body: stripRichLinks(finalProjectData.tagline || finalProjectData.summary).slice(0, 160),
+                url: `/projets?projet=${encodeURIComponent(finalProjectData.slug)}`,
+                tag: `project-${finalProjectData.slug}`,
+              })
+              toastMsg += pushRes.ok
+                ? ` · Notification envoyée (${pushRes.sent ?? 0} abonné(s)).`
+                : ` · Push non envoyé (${pushRes.error || 'erreur'}).`
+            }
+            showToast('success', toastMsg)
             const updated = await portfolioService.getProjects()
             setProjects(updated)
             return true
@@ -419,7 +435,20 @@ export function useDashboardData() {
         } else {
           const res = await portfolioService.createProject(finalProjectData, selectedSkills)
           if (res.ok) {
-            showToast('success', 'Projet créé avec succès.')
+            let toastMsg = 'Projet créé avec succès.'
+            if (notifySubscribers) {
+              const pushRes = await sendAdminPushNotification({
+                topic: 'projects',
+                title: `Nouveau projet : ${finalProjectData.title}`,
+                body: stripRichLinks(finalProjectData.tagline || finalProjectData.summary).slice(0, 160),
+                url: `/projets?projet=${encodeURIComponent(finalProjectData.slug)}`,
+                tag: `project-${finalProjectData.slug}`,
+              })
+              toastMsg += pushRes.ok
+                ? ` · Notification envoyée (${pushRes.sent ?? 0} abonné(s)).`
+                : ` · Push non envoyé (${pushRes.error || 'erreur'}).`
+            }
+            showToast('success', toastMsg)
             const updated = await portfolioService.getProjects()
             setProjects(updated)
             return true
@@ -569,7 +598,8 @@ export function useDashboardData() {
     async (
       editingId: string | null,
       input: SaveAnnouncementInput,
-      coverFile: File | null
+      coverFile: File | null,
+      notifySubscribers = false
     ): Promise<boolean> => {
       let finalCoverUrl = input.cover_image_url ?? null
       if (coverFile) {
@@ -587,7 +617,20 @@ export function useDashboardData() {
         : await portfolioService.createAnnouncement(payload)
 
       if (res.ok) {
-        showToast('success', editingId ? 'Annonce mise à jour.' : 'Annonce publiée.')
+        let toastMsg = editingId ? 'Annonce mise à jour.' : 'Annonce publiée.'
+        if (notifySubscribers && payload.is_published) {
+          const pushRes = await sendAdminPushNotification({
+            topic: 'announcements',
+            title: payload.title,
+            body: stripRichLinks(payload.content).slice(0, 160),
+            url: editingId ? `/actualites?annonce=${encodeURIComponent(editingId)}` : '/actualites',
+            tag: editingId ? `announcement-${editingId}` : 'announcement-new',
+          })
+          toastMsg += pushRes.ok
+            ? ` · Notification envoyée (${pushRes.sent ?? 0} abonné(s)).`
+            : ` · Push non envoyé (${pushRes.error || 'erreur'}).`
+        }
+        showToast('success', toastMsg)
         const adminAnn = await portfolioService.getAnnouncementsAdmin()
         setAnnouncements(adminAnn.items)
         return true

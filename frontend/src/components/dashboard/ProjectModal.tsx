@@ -21,7 +21,8 @@ interface ProjectModalProps {
     editingId: string | null,
     projectData: ProjectFormData,
     selectedSkills: string[],
-    newCoverFile: File | null
+    newCoverFile: File | null,
+    notifySubscribers?: boolean
   ) => Promise<boolean>
 }
 
@@ -50,6 +51,7 @@ export default function ProjectModal({
 
   const [coverFile, setCoverFile] = useState<File | null>(null)
   const [coverPreview, setCoverPreview] = useState<string | null>(null)
+  const [notifySubscribers, setNotifySubscribers] = useState<boolean>(false)
   const modalRef = useRef<HTMLDivElement | null>(null)
   const summaryRef = useRef<HTMLTextAreaElement | null>(null)
   const descriptionRef = useRef<HTMLTextAreaElement | null>(null)
@@ -61,6 +63,7 @@ export default function ProjectModal({
   const { focusFirst, focusLast } = useFocusTrap(modalRef, isOpen, handleClose)
 
   useEffect(() => {
+    setNotifySubscribers(false)
     if (editingProject) {
       const existingCover =
         editingProject.cover_image_url ||
@@ -146,7 +149,8 @@ export default function ProjectModal({
         display_order: Number(form.display_order) || 0,
       },
       form.selectedSkills,
-      coverFile
+      coverFile,
+      notifySubscribers
     )
 
     if (success) {
@@ -482,6 +486,18 @@ export default function ProjectModal({
               </div>
             </div>
 
+            {/* Notification Push PWA */}
+            <label className="flex items-center gap-2.5 p-3 rounded-xl border border-line bg-paper cursor-pointer text-xs font-medium text-ink select-none">
+              <input
+                type="checkbox"
+                checked={notifySubscribers}
+                onChange={(e) => setNotifySubscribers(e.target.checked)}
+                className="size-4 rounded accent-indigo cursor-pointer"
+              />
+              <Icon name="bell" className="size-3.5 text-indigo shrink-0" />
+              <span>Notifier les abonnés PWA lors de l’enregistrement</span>
+            </label>
+
             {/* Technologies & Compétences */}
             <div>
               <div className="flex items-center justify-between mb-1.5">
@@ -508,8 +524,8 @@ export default function ProjectModal({
                         })
                       }}
                       className={`px-2.5 py-1 rounded-md text-xs font-medium cursor-pointer transition-colors ${isSel
-                          ? 'bg-indigo text-indigo-fg'
-                          : 'bg-surface border border-line text-muted hover:text-ink'
+                        ? 'bg-indigo text-indigo-fg'
+                        : 'bg-surface border border-line text-muted hover:text-ink'
                         }`}
                     >
                       {isSel ? '✓ ' : ''}

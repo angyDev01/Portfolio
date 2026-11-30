@@ -4,6 +4,7 @@ import { useAnnouncements, usePolls } from '../hooks/usePortfolioData'
 import AnnouncementCard from '../components/community/AnnouncementCard'
 import PollCard from '../components/community/PollCard'
 import EmptyState from '../components/EmptyState'
+import PushSubscribeButton from '../components/PushSubscribeButton'
 
 type UpdatesTab = 'all' | 'project_wip' | 'event' | 'polls'
 
@@ -76,6 +77,8 @@ export default function UpdatesPage(): ReactElement {
             direct sur les choix techniques ou produit.
           </p>
         </header>
+
+        <PushSubscribeButton variant="banner" className="mb-8 md:mb-10" />
 
         <div
           role="tablist"
