@@ -4,6 +4,29 @@ Ce document consigne l'historique exhaustif des évolutions, correctifs, optimis
 
 ---
 
+## [2026-11-30] — Fiabilisation `/api/og` (Node Serverless), Indexation SEO & Compaction Accueil
+
+### 1. Fiabilisation critique de `/api/og` & Cache Open Graph
+- **`frontend/api/og.js`** :
+  - Migration du runtime Edge vers **Node.js Serverless** (suppression de `runtime: 'edge'` qui provoquait des flux PNG vides de `0` octet sur Vercel) et ajout du support `type=page` (`projects`, `skills`, `updates`, `contact`).
+  - Matérialisation et validation stricte du buffer PNG (`byteLength > 4096`, signature `89 50 4E 47`), suppression du header `immutable` (`Cache-Control: public, max-age=0, s-maxage=3600, stale-while-revalidate=86400`) et triple repli vers `/og-default.png`.
+
+### 2. Indexation SEO & Liens de Partage Directs
+- **`frontend/api/share.js`** & **`frontend/index.html`** :
+  - Versionnement cache-busting (`v=2` + timestamp `updated_at`) sur toutes les URLs `og:image`, ajout d'`og:image:url` et `og:image:secure_url` dans `index.html`.
+  - Émission de `X-Robots-Tag: noindex, follow`, `<meta name="robots" content="noindex, follow" />` et `<noscript><meta http-equiv="refresh" ... /></noscript>` sur les liens courts `/s/*` ; support du mode `direct=1` (`index, follow`, sans redirection) et `type=page`.
+- **`frontend/vercel.json`**, **`frontend/public/sitemap.xml`** & **`frontend/public/robots.txt`** :
+  - Rewrites conditionnels ciblant uniquement les bots d'aperçu sociaux (hors `Googlebot`) pour servir les bonnes métadonnées OG lors du partage d'URLs directes (`/projets?projet=...`, `/actualites?annonce=...`, `/actualites?sondage=...`, `/parcours`, `/projets`, `/competences`, `/actualites`, `/contact`).
+  - Mise à jour de `sitemap.xml` (ajout de `/parcours` et des 3 pages légales, `lastmod` au `2026-11-30`) et de `robots.txt` (`Allow: /api/og`, blocage strict `/admin` et `/dashboard`).
+- **`frontend/src/utils/shareUtils.ts`** & **`shareUtils.test.ts`** : ajout du paramètre optionnel `version` dans `buildOgImageUrl`.
+
+### 3. Compaction de la Page d'Accueil (`/`)
+- **`Hero.tsx`**, **`HomeProjectsMarquee.tsx`**, **`ProjectCard.tsx`**, **`HomeSkillsPreview.tsx`**, **`HomeCredentialsPreview.tsx`**, **`AnnouncementCard.tsx`**, **`HomeCommunityPreview.tsx`**, **`About.tsx`** & **`HomeContactBanner.tsx`** :
+  - Réduction des marges verticales (`py-10 md:py-16`), bannière Hero plafonnée (`max-h-[260px] lg:max-h-[300px]`), limitation à 3 projets (`1 feature + 2 rows`) et 2 diplômes sur 1 rangée.
+  - Compétences regroupées en cartes compactes 2 colonnes (max 6 puces + `+N`), annonce (`compact`) et sondage côte à côte sur desktop sans CTA redondant, et biographie *À propos* dépliable (« Lire la suite » sur `/`, ouverte sur `/a-propos`).
+
+---
+
 ## [2026-11-30] — Harmonisation Globale & Finitions « Atelier Éditorial »
 
 ### 1. Fondations CSS & Composants Transversaux

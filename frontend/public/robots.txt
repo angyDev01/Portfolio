@@ -1,6 +1,9 @@
 User-agent: *
 Allow: /
+Allow: /api/og
+Disallow: /admin
 Disallow: /admin/
+Disallow: /dashboard
 Disallow: /dashboard/
 
 Sitemap: https://portfolio-vs28.vercel.app/sitemap.xml

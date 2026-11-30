@@ -1,5 +1,5 @@
-import type { ReactElement } from 'react'
-import { Link } from 'react-router-dom'
+import { useEffect, useState, type ReactElement } from 'react'
+import { Link, useLocation } from 'react-router-dom'
 import { DEFAULT_PROFILE_CONTACT } from '../config/defaults'
 import {
   useCredentials,
@@ -64,6 +64,16 @@ function getInitials(name: string): string {
 }
 
 export default function About(): ReactElement {
+  const { pathname } = useLocation()
+  const isAboutRoute = pathname === '/a-propos'
+  const [expandedBio, setExpandedBio] = useState<boolean>(isAboutRoute)
+
+  useEffect(() => {
+    if (isAboutRoute) {
+      setExpandedBio(true)
+    }
+  }, [isAboutRoute])
+
   const { profile, loading: loadingProfile } = useProfile()
   const { projects, loading: loadingProjects } = useProjects()
   const { skills, loading: loadingSkills } = useSkills()
@@ -73,6 +83,7 @@ export default function About(): ReactElement {
     profile?.full_bio && Array.isArray(profile.full_bio) && profile.full_bio.length > 0
       ? profile.full_bio
       : FALLBACK_BIO
+  const visibleBio = expandedBio ? fullBio : fullBio.slice(0, 1)
 
   const availabilityStatus = profile
     ? profile.availability_status || (profile.is_available ? 'available' : 'employed')
@@ -116,7 +127,7 @@ export default function About(): ReactElement {
     <section
       id="about"
       aria-labelledby="about-title"
-      className="py-12 md:py-24 transition-colors"
+      className="py-10 md:py-16 transition-colors"
     >
       <div className="container-custom">
         <div className="section-rail">
@@ -134,18 +145,31 @@ export default function About(): ReactElement {
             {/* Bloc 1 : Récit éditorial + Carte portrait & repères */}
             <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-10 items-start">
               <div className="lg:col-span-7 min-w-0">
-                <h3 className="text-[21px] sm:text-[25px] font-semibold leading-[1.25] tracking-[-0.02em] text-ink mb-5">
+                <h3 className="text-[21px] sm:text-[25px] font-semibold leading-[1.25] tracking-[-0.02em] text-ink mb-4">
                   Relier la solidité d&apos;une base de données bien pensée au plaisir d&apos;une
                   interface simple et rapide.
                 </h3>
 
                 <div className="space-y-4 text-base sm:text-[17px] leading-[1.7] text-muted max-w-[62ch]">
-                  {fullBio.map((paragraph, index) => (
+                  {visibleBio.map((paragraph, index) => (
                     <p key={index} className={index === 0 ? 'text-ink/90' : undefined}>
                       <RichText text={paragraph} />
                     </p>
                   ))}
                 </div>
+
+                {fullBio.length > 1 && (
+                  <button
+                    type="button"
+                    aria-expanded={expandedBio}
+                    onClick={() => setExpandedBio((prev) => !prev)}
+                    className="btn-tactile mt-3 inline-flex items-center gap-1.5 text-xs font-medium text-indigo hover:underline underline-offset-4 cursor-pointer"
+                  >
+                    <span>
+                      {expandedBio ? 'Réduire la biographie' : `Lire la suite (${fullBio.length - 1} paragraphe${fullBio.length - 1 > 1 ? 's' : ''})`}
+                    </span>
+                  </button>
+                )}
 
                 <div className="mt-6 flex flex-wrap items-center gap-x-6 gap-y-2 text-sm font-medium">
                   <Link
@@ -321,8 +345,8 @@ export default function About(): ReactElement {
             </div>
 
             {/* Bloc 2 : Ce qui guide ma façon de travailler */}
-            <div className="mt-10">
-              <h3 className="text-base font-semibold text-ink mb-4">
+            <div className="mt-7">
+              <h3 className="text-base font-semibold text-ink mb-3.5">
                 Ce qui guide ma façon de travailler
               </h3>
 
@@ -330,13 +354,13 @@ export default function About(): ReactElement {
                 {WORKING_PILLARS.map((pillar) => (
                   <div
                     key={pillar.title}
-                    className="py-5 md:py-6 md:px-6 first:md:pl-0 last:md:pr-0"
+                    className="py-4 md:py-5 md:px-6 first:md:pl-0 last:md:pr-0"
                   >
                     <div className="flex items-center gap-2">
                       <Icon name={pillar.icon} className={`size-4 shrink-0 ${pillar.accentCls}`} />
                       <h4 className="text-sm font-semibold text-ink">{pillar.title}</h4>
                     </div>
-                    <p className="text-sm leading-relaxed text-muted mt-2">{pillar.description}</p>
+                    <p className="text-sm leading-relaxed text-muted mt-1.5">{pillar.description}</p>
                   </div>
                 ))}
               </div>
@@ -346,6 +370,7 @@ export default function About(): ReactElement {
             <AboutVideoPlayer
               posterUrl="/videos/poster.jpg"
               profileName={profileName}
+              className="mt-6"
             />
           </div>
         </div>

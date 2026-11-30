@@ -134,7 +134,8 @@ export function buildShareUrl(item: ShareItem, origin?: string): string {
 export function buildOgImageUrl(
   item: ShareItem,
   origin?: string,
-  theme: 'dark' | 'light' = 'dark'
+  theme: 'dark' | 'light' = 'dark',
+  version?: string
 ): string {
   const base = resolvePublicOrigin(origin)
   const params = new URLSearchParams({ type: item.kind })
@@ -149,6 +150,11 @@ export function buildOgImageUrl(
 
   if (theme === 'light') {
     params.set('theme', 'light')
+  }
+
+  const cleanVersion = version?.trim()
+  if (cleanVersion) {
+    params.set('v', cleanVersion)
   }
 
   return `${base}/api/og?${params.toString()}`

@@ -149,7 +149,7 @@ export default function ProjectCard({
   // Variante 1 : Projet vedette (accueil, 1er projet)
   if (variant === 'feature') {
     return (
-      <article className={`relative group grid grid-cols-1 lg:grid-cols-12 gap-8 items-start pb-10 ${className}`}>
+      <article className={`relative group grid grid-cols-1 lg:grid-cols-12 gap-7 items-start pb-6 ${className}`}>
         {hasCover && (
           <BrowserFrame
             label={previewHost}

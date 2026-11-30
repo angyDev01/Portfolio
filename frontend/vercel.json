@@ -25,6 +25,109 @@
       "destination": "/api/$1"
     },
     {
+      "source": "/projets",
+      "has": [
+        {
+          "type": "header",
+          "key": "user-agent",
+          "value": ".*(WhatsApp|whatsapp|facebookexternalhit|Facebot|Twitterbot|twitterbot|LinkedInBot|linkedinbot|Discordbot|discordbot|TelegramBot|telegrambot|Slackbot|slackbot|Pinterest|Embedly|SkypeUriPreview|Meta-ExternalAgent).*"
+        },
+        {
+          "type": "query",
+          "key": "projet",
+          "value": "(?<slug>[^&]+)"
+        }
+      ],
+      "destination": "/api/share?type=project&id=:slug&direct=1"
+    },
+    {
+      "source": "/actualites",
+      "has": [
+        {
+          "type": "header",
+          "key": "user-agent",
+          "value": ".*(WhatsApp|whatsapp|facebookexternalhit|Facebot|Twitterbot|twitterbot|LinkedInBot|linkedinbot|Discordbot|discordbot|TelegramBot|telegrambot|Slackbot|slackbot|Pinterest|Embedly|SkypeUriPreview|Meta-ExternalAgent).*"
+        },
+        {
+          "type": "query",
+          "key": "annonce",
+          "value": "(?<id>[^&]+)"
+        }
+      ],
+      "destination": "/api/share?type=announcement&id=:id&direct=1"
+    },
+    {
+      "source": "/actualites",
+      "has": [
+        {
+          "type": "header",
+          "key": "user-agent",
+          "value": ".*(WhatsApp|whatsapp|facebookexternalhit|Facebot|Twitterbot|twitterbot|LinkedInBot|linkedinbot|Discordbot|discordbot|TelegramBot|telegrambot|Slackbot|slackbot|Pinterest|Embedly|SkypeUriPreview|Meta-ExternalAgent).*"
+        },
+        {
+          "type": "query",
+          "key": "sondage",
+          "value": "(?<id>[^&]+)"
+        }
+      ],
+      "destination": "/api/share?type=poll&id=:id&direct=1"
+    },
+    {
+      "source": "/parcours",
+      "has": [
+        {
+          "type": "header",
+          "key": "user-agent",
+          "value": ".*(WhatsApp|whatsapp|facebookexternalhit|Facebot|Twitterbot|twitterbot|LinkedInBot|linkedinbot|Discordbot|discordbot|TelegramBot|telegrambot|Slackbot|slackbot|Pinterest|Embedly|SkypeUriPreview|Meta-ExternalAgent).*"
+        }
+      ],
+      "destination": "/api/share?type=credentials&direct=1"
+    },
+    {
+      "source": "/projets",
+      "has": [
+        {
+          "type": "header",
+          "key": "user-agent",
+          "value": ".*(WhatsApp|whatsapp|facebookexternalhit|Facebot|Twitterbot|twitterbot|LinkedInBot|linkedinbot|Discordbot|discordbot|TelegramBot|telegrambot|Slackbot|slackbot|Pinterest|Embedly|SkypeUriPreview|Meta-ExternalAgent).*"
+        }
+      ],
+      "destination": "/api/share?type=page&id=projects&direct=1"
+    },
+    {
+      "source": "/actualites",
+      "has": [
+        {
+          "type": "header",
+          "key": "user-agent",
+          "value": ".*(WhatsApp|whatsapp|facebookexternalhit|Facebot|Twitterbot|twitterbot|LinkedInBot|linkedinbot|Discordbot|discordbot|TelegramBot|telegrambot|Slackbot|slackbot|Pinterest|Embedly|SkypeUriPreview|Meta-ExternalAgent).*"
+        }
+      ],
+      "destination": "/api/share?type=page&id=updates&direct=1"
+    },
+    {
+      "source": "/competences",
+      "has": [
+        {
+          "type": "header",
+          "key": "user-agent",
+          "value": ".*(WhatsApp|whatsapp|facebookexternalhit|Facebot|Twitterbot|twitterbot|LinkedInBot|linkedinbot|Discordbot|discordbot|TelegramBot|telegrambot|Slackbot|slackbot|Pinterest|Embedly|SkypeUriPreview|Meta-ExternalAgent).*"
+        }
+      ],
+      "destination": "/api/share?type=page&id=skills&direct=1"
+    },
+    {
+      "source": "/contact",
+      "has": [
+        {
+          "type": "header",
+          "key": "user-agent",
+          "value": ".*(WhatsApp|whatsapp|facebookexternalhit|Facebot|Twitterbot|twitterbot|LinkedInBot|linkedinbot|Discordbot|discordbot|TelegramBot|telegrambot|Slackbot|slackbot|Pinterest|Embedly|SkypeUriPreview|Meta-ExternalAgent).*"
+        }
+      ],
+      "destination": "/api/share?type=page&id=contact&direct=1"
+    },
+    {
       "source": "/(.*)",
       "destination": "/index.html"
     }

@@ -224,6 +224,10 @@ describe('shareUtils', () => {
       `${origin}/api/og?type=profile`
     )
 
+    expect(buildOgImageUrl({ kind: 'profile', title: 'Angy' }, origin, 'dark', '2')).toBe(
+      `${origin}/api/og?type=profile&v=2`
+    )
+
     const shareUrl = buildShareUrl(credentialsItem, origin)
     const linkedinText = buildPlatformShareText(credentialsItem, 'linkedin', shareUrl)
     expect(linkedinText).toContain('Diplômes & Certifications')

@@ -12,15 +12,15 @@ export default function HomeProjectsMarquee(): ReactElement {
   const { projects, loading } = useProjects()
   const [selectedProject, setSelectedProject] = useState<DbProject | null>(null)
 
-  const featured = projects.filter((p) => p.is_featured).slice(0, 4)
-  const displayItems = featured.length > 0 ? featured : projects.slice(0, 4)
+  const featured = projects.filter((p) => p.is_featured).slice(0, 3)
+  const displayItems = featured.length > 0 ? featured : projects.slice(0, 3)
   const [leadProject, ...otherProjects] = displayItems
 
   return (
     <section
       id="projets-phares"
       aria-labelledby="marquee-projects-title"
-      className="py-12 md:py-24 border-b border-line transition-colors"
+      className="py-10 md:py-16 border-b border-line transition-colors"
     >
       <div className="container-custom">
         <div className="section-rail">

@@ -2,6 +2,7 @@ const DEFAULT_SITE_ORIGIN = 'https://portfolio-vs28.vercel.app'
 const DEFAULT_SUPABASE_URL = 'https://bemwrrgnquvnuuxjghhm.supabase.co'
 const DEFAULT_SUPABASE_KEY = 'sb_publishable_SpSllH6khfzhvjIceQPOZA_WPlckQAV'
 const DEFAULT_OG_IMAGE_PATH = '/og-default.png'
+const OG_CACHE_VERSION = '2'
 
 const THEME_COLORS = {
   profile: '#8F9BFF',
@@ -9,11 +10,21 @@ const THEME_COLORS = {
   announcement: '#F2C445',
   poll: '#34D399',
   credentials: '#8F9BFF',
+  page: '#8F9BFF',
 }
 
-function buildOgEndpointUrl(siteOrigin, type, id) {
+function buildCacheVersion(updatedAt, createdAt) {
+  const rawDate = updatedAt || createdAt
+  if (!rawDate) return OG_CACHE_VERSION
+  const ms = Date.parse(rawDate)
+  if (Number.isNaN(ms) || ms <= 0) return OG_CACHE_VERSION
+  return `${OG_CACHE_VERSION}-${ms}`
+}
+
+function buildOgEndpointUrl(siteOrigin, type, id, version = OG_CACHE_VERSION) {
   const params = new URLSearchParams({ type })
   if (id) params.set('id', id)
+  params.set('v', version || OG_CACHE_VERSION)
   return `${siteOrigin}/api/og?${params.toString()}`
 }
 
@@ -101,8 +112,10 @@ export default async function handler(req, res) {
 
   const rawType = Array.isArray(req.query?.type) ? req.query.type[0] : req.query?.type
   const rawId = Array.isArray(req.query?.id) ? req.query.id[0] : req.query?.id
+  const rawDirect = Array.isArray(req.query?.direct) ? req.query.direct[0] : req.query?.direct
   const type = String(rawType || 'profile').trim()
   const id = String(rawId || '').trim()
+  const isDirectBotPreview = String(rawDirect || '') === '1'
 
   let title = 'Yao Jean Angoa (Angy) | Développeur Full-Stack Web'
   let description =
@@ -118,7 +131,7 @@ export default async function handler(req, res) {
     const rows = await querySupabase(
       supabaseUrl,
       supabaseKey,
-      `projects?select=slug,title,tagline,summary,description,cover_image_url,images,status,is_featured,created_at&slug=eq.${encodeURIComponent(id)}&limit=1`
+      `projects?select=slug,title,tagline,summary,description,cover_image_url,images,status,is_featured,created_at,updated_at&slug=eq.${encodeURIComponent(id)}&limit=1`
     )
     const project = rows?.[0]
     if (project) {
@@ -132,36 +145,44 @@ export default async function handler(req, res) {
         project.summary || project.tagline || project.description || description,
         160
       )
-      imageUrl = buildOgEndpointUrl(siteOrigin, 'project', project.slug)
+      const version = buildCacheVersion(project.updated_at, project.created_at)
+      imageUrl = buildOgEndpointUrl(siteOrigin, 'project', project.slug, version)
       redirectUrl = `${siteOrigin}/projets?projet=${encodeURIComponent(project.slug)}`
-      ogUrl = `${siteOrigin}/s/projet/${encodeURIComponent(project.slug)}`
+      ogUrl = isDirectBotPreview
+        ? redirectUrl
+        : `${siteOrigin}/s/projet/${encodeURIComponent(project.slug)}`
       ogType = 'article'
       themeColor = THEME_COLORS.project
       publishedTime = project.created_at || ''
     } else {
       redirectUrl = `${siteOrigin}/projets`
       ogUrl = redirectUrl
+      imageUrl = buildOgEndpointUrl(siteOrigin, 'page', 'projects', OG_CACHE_VERSION)
     }
   } else if (type === 'announcement' && UUID_RE.test(id)) {
     const rows = await querySupabase(
       supabaseUrl,
       supabaseKey,
-      `announcements?select=id,title,kind,content,cover_image_url,event_date,created_at&id=eq.${encodeURIComponent(id)}&is_published=eq.true&limit=1`
+      `announcements?select=id,title,kind,content,cover_image_url,event_date,created_at,updated_at&id=eq.${encodeURIComponent(id)}&is_published=eq.true&limit=1`
     )
     const ann = rows?.[0]
     if (ann) {
       const kindLabel = KIND_LABELS[ann.kind] || 'Actualité'
       title = truncateText(`${ann.title} · ${kindLabel} — Angy`, 70)
       description = truncateText(ann.content || description, 160)
-      imageUrl = buildOgEndpointUrl(siteOrigin, 'announcement', ann.id)
+      const version = buildCacheVersion(ann.updated_at, ann.created_at)
+      imageUrl = buildOgEndpointUrl(siteOrigin, 'announcement', ann.id, version)
       redirectUrl = `${siteOrigin}/actualites?annonce=${encodeURIComponent(ann.id)}`
-      ogUrl = `${siteOrigin}/s/actualite/${encodeURIComponent(ann.id)}`
+      ogUrl = isDirectBotPreview
+        ? redirectUrl
+        : `${siteOrigin}/s/actualite/${encodeURIComponent(ann.id)}`
       ogType = 'article'
       themeColor = THEME_COLORS.announcement
       publishedTime = ann.created_at || ''
     } else {
       redirectUrl = `${siteOrigin}/actualites`
       ogUrl = redirectUrl
+      imageUrl = buildOgEndpointUrl(siteOrigin, 'page', 'updates', OG_CACHE_VERSION)
     }
   } else if (type === 'poll' && UUID_RE.test(id)) {
     const [pollRows, profileRows] = await Promise.all([
@@ -184,14 +205,18 @@ export default async function handler(req, res) {
         poll.description || 'Participez au sondage en cours sur le portfolio de Yao Jean Angoa.',
         160
       )
-      imageUrl = buildOgEndpointUrl(siteOrigin, 'poll', poll.id)
+      const version = buildCacheVersion(null, poll.created_at)
+      imageUrl = buildOgEndpointUrl(siteOrigin, 'poll', poll.id, version)
       redirectUrl = `${siteOrigin}/actualites?sondage=${encodeURIComponent(poll.id)}`
-      ogUrl = `${siteOrigin}/s/sondage/${encodeURIComponent(poll.id)}`
+      ogUrl = isDirectBotPreview
+        ? redirectUrl
+        : `${siteOrigin}/s/sondage/${encodeURIComponent(poll.id)}`
       ogType = 'website'
       themeColor = THEME_COLORS.poll
     } else {
       redirectUrl = `${siteOrigin}/actualites`
       ogUrl = redirectUrl
+      imageUrl = buildOgEndpointUrl(siteOrigin, 'page', 'updates', OG_CACHE_VERSION)
     }
   } else if (type === 'credentials') {
     let credCount = 0
@@ -212,16 +237,57 @@ export default async function handler(req, res) {
         : 'Formation académique, certifications professionnelles délivrées par des organismes reconnus et justificatifs consultables.',
       160
     )
-    imageUrl = buildOgEndpointUrl(siteOrigin, 'credentials')
+    imageUrl = buildOgEndpointUrl(siteOrigin, 'credentials', '', OG_CACHE_VERSION)
     redirectUrl = `${siteOrigin}/parcours`
-    ogUrl = `${siteOrigin}/s/parcours`
+    ogUrl = isDirectBotPreview ? redirectUrl : `${siteOrigin}/s/parcours`
     ogType = 'website'
     themeColor = THEME_COLORS.credentials
+  } else if (type === 'page') {
+    const pageKey = id.toLowerCase()
+    if (pageKey === 'projects') {
+      title = 'Projets & Réalisations | Yao Jean Angoa (Angy)'
+      description = truncateText(
+        "Découvrez mes réalisations complètes d'applications web : démos interactives, architectures serveur et code source.",
+        160
+      )
+      redirectUrl = `${siteOrigin}/projets`
+      imageUrl = buildOgEndpointUrl(siteOrigin, 'page', 'projects', OG_CACHE_VERSION)
+    } else if (pageKey === 'skills') {
+      title = 'Compétences & Stack Technologique | Yao Jean Angoa (Angy)'
+      description = truncateText(
+        'Stack technique maîtrisée par Yao Jean Angoa : React, TypeScript, Node.js, PostgreSQL et Tailwind CSS.',
+        160
+      )
+      redirectUrl = `${siteOrigin}/competences`
+      imageUrl = buildOgEndpointUrl(siteOrigin, 'page', 'skills', OG_CACHE_VERSION)
+    } else if (pageKey === 'updates') {
+      title = 'Actualités, Chantiers & Sondages | Yao Jean Angoa (Angy)'
+      description = truncateText(
+        'Suivez mes projets en préparation, événements à venir, commentaires et sondages communautaires.',
+        160
+      )
+      redirectUrl = `${siteOrigin}/actualites`
+      imageUrl = buildOgEndpointUrl(siteOrigin, 'page', 'updates', OG_CACHE_VERSION)
+    } else if (pageKey === 'contact') {
+      title = 'Contact & Échange | Yao Jean Angoa (Angy)'
+      description = truncateText(
+        'Prendre contact avec Yao Jean Angoa (Angy) pour une mission, une opportunité ou un échange technique. Réponse sous 24h.',
+        160
+      )
+      redirectUrl = `${siteOrigin}/contact`
+      imageUrl = buildOgEndpointUrl(siteOrigin, 'page', 'contact', OG_CACHE_VERSION)
+    } else {
+      redirectUrl = `${siteOrigin}/`
+      imageUrl = buildOgEndpointUrl(siteOrigin, 'profile', '', OG_CACHE_VERSION)
+    }
+    ogUrl = redirectUrl
+    ogType = 'website'
+    themeColor = THEME_COLORS.page
   } else {
     const profileRows = await querySupabase(
       supabaseUrl,
       supabaseKey,
-      'profile?select=name,alias,role,short_bio&order=created_at.desc&limit=1'
+      'profile?select=name,alias,role,short_bio,created_at,updated_at&order=created_at.desc&limit=1'
     )
     const profile = profileRows?.[0]
     if (profile) {
@@ -231,9 +297,10 @@ export default async function handler(req, res) {
       title = truncateText(`${fullName} (${alias}) | ${role}`, 70)
       description = truncateText(profile.short_bio || description, 160)
     }
-    imageUrl = buildOgEndpointUrl(siteOrigin, 'profile')
+    const version = buildCacheVersion(profile?.updated_at, profile?.created_at)
+    imageUrl = buildOgEndpointUrl(siteOrigin, 'profile', '', version)
     redirectUrl = `${siteOrigin}/`
-    ogUrl = `${siteOrigin}/s/profil`
+    ogUrl = isDirectBotPreview ? redirectUrl : `${siteOrigin}/s/profil`
     themeColor = THEME_COLORS.profile
   }
 
@@ -243,10 +310,14 @@ export default async function handler(req, res) {
   const safeOgUrl = escapeHtml(ogUrl)
   const safeRedirectAttr = escapeHtml(redirectUrl)
   const safeRedirectJs = JSON.stringify(redirectUrl).replace(/</g, '\\u003c')
+  const robotsMeta = isDirectBotPreview ? 'index, follow' : 'noindex, follow'
   const publishedMetaTag =
     ogType === 'article' && publishedTime
       ? `\n  <meta property="article:published_time" content="${escapeHtml(publishedTime)}" />`
       : ''
+  const redirectTags = isDirectBotPreview
+    ? ''
+    : `\n  <script>window.location.replace(${safeRedirectJs});</script>\n  <noscript><meta http-equiv="refresh" content="0;url=${safeRedirectAttr}" /></noscript>`
 
   const html = `<!doctype html>
 <html lang="fr">
@@ -254,6 +325,7 @@ export default async function handler(req, res) {
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>${safeTitle}</title>
+  <meta name="robots" content="${robotsMeta}" />
   <meta name="theme-color" content="${themeColor}" />
   <meta name="description" content="${safeDescription}" />
   <meta itemprop="name" content="${safeTitle}" />
@@ -280,8 +352,7 @@ export default async function handler(req, res) {
   <meta name="twitter:description" content="${safeDescription}" />
   <meta name="twitter:image" content="${safeImage}" />
   <meta name="twitter:image:alt" content="${safeTitle}" />
-  <link rel="canonical" href="${safeRedirectAttr}" />
-  <script>window.location.replace(${safeRedirectJs});</script>
+  <link rel="canonical" href="${safeRedirectAttr}" />${redirectTags}
 </head>
 <body style="font-family:system-ui,sans-serif;background:#0E1615;color:#E3E9E6;padding:24px;">
   <p>Ouverture de <a href="${safeRedirectAttr}" style="color:#8F9BFF;">${safeTitle}</a>…</p>
@@ -289,6 +360,9 @@ export default async function handler(req, res) {
 </html>`
 
   res.setHeader('Content-Type', 'text/html; charset=utf-8')
+  if (!isDirectBotPreview) {
+    res.setHeader('X-Robots-Tag', 'noindex, follow')
+  }
   res.setHeader('Cache-Control', 'public, s-maxage=300, stale-while-revalidate=3600')
   res.status(200).send(html)
 }

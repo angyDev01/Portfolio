@@ -89,10 +89,10 @@ export default function Hero(): ReactElement {
       )}
       <span
         className={`relative inline-flex rounded-full size-2.5 ${status === 'available'
-            ? 'bg-mango'
-            : status === 'employed'
-              ? 'bg-indigo'
-              : 'bg-muted'
+          ? 'bg-mango'
+          : status === 'employed'
+            ? 'bg-indigo'
+            : 'bg-muted'
           }`}
       />
     </span>
@@ -107,12 +107,12 @@ export default function Hero(): ReactElement {
     <section
       id="home"
       aria-labelledby="hero-title"
-      className={`${hasBanner ? 'pt-20 md:pt-16' : 'pt-24 md:pt-36'} pb-12 md:pb-24 border-b border-line transition-colors`}
+      className={`${hasBanner ? 'pt-20 md:pt-16' : 'pt-24 md:pt-28'} pb-10 md:pb-14 border-b border-line transition-colors`}
     >
       {/* Bannière pleine largeur collée sous la barre de navigation (desktop / tablette) */}
       {hasBanner && (
         <div className="hidden md:block w-full border-b border-line bg-surface">
-          <div className="w-full max-w-[1600px] mx-auto aspect-[16/5] max-h-[420px] overflow-hidden">
+          <div className="w-full max-w-[1600px] mx-auto aspect-[16/4] max-h-[260px] lg:max-h-[300px] overflow-hidden">
             <img
               key={bannerUrl}
               src={bannerUrl}
@@ -126,7 +126,7 @@ export default function Hero(): ReactElement {
         </div>
       )}
 
-      <div className={`container-custom ${hasBanner ? 'md:pt-8 lg:pt-10' : ''}`}>
+      <div className={`container-custom ${hasBanner ? 'md:pt-6 lg:pt-8' : ''}`}>
         {/* Carte profil mobile : bannière encadrée + avatar superposé et statut */}
         {hasBanner && (
           <div className="md:hidden hero-reveal-1 mb-6 pb-4 border-b border-line">
@@ -204,7 +204,7 @@ export default function Hero(): ReactElement {
 
             <div
               ref={slotRef}
-              className="flow-root pb-8 sm:pb-9"
+              className="flow-root pb-6 sm:pb-7"
               style={showData && lockedHeight ? { minHeight: `${lockedHeight}px` } : undefined}
             >
               {!showData ? (
@@ -212,7 +212,7 @@ export default function Hero(): ReactElement {
                   <h1
                     id="hero-title"
                     style={{ fontVariationSettings: "'opsz' 96" }}
-                    className="hero-reveal-1 text-[clamp(2.75rem,11vw,6.75rem)] font-bold leading-[0.94] tracking-[-0.04em] text-ink mb-6 sm:mb-8"
+                    className="hero-reveal-1 text-[clamp(2.75rem,11vw,6.75rem)] font-bold leading-[0.94] tracking-[-0.04em] text-ink mb-4 sm:mb-6"
                   >
                     <span className="block">Yao Jean</span>
                     <span className="block">
@@ -319,14 +319,14 @@ export default function Hero(): ReactElement {
                 >
                   <span
                     className={`relative inline-flex h-7 w-12 sm:h-6 sm:w-11 shrink-0 items-center rounded-full border transition-colors ${showData
-                        ? 'bg-indigo border-indigo'
-                        : 'bg-surface border-line'
+                      ? 'bg-indigo border-indigo'
+                      : 'bg-surface border-line'
                       }`}
                   >
                     <span
                       className={`inline-block size-5 sm:size-4 rounded-full transition-transform duration-200 ${showData
-                          ? 'translate-x-6 sm:translate-x-5.5 bg-indigo-fg'
-                          : 'translate-x-1 bg-ink'
+                        ? 'translate-x-6 sm:translate-x-5.5 bg-indigo-fg'
+                        : 'translate-x-1 bg-ink'
                         }`}
                     />
                   </span>

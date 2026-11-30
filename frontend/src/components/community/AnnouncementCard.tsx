@@ -46,12 +46,14 @@ interface AnnouncementCardProps {
   announcement: AnnouncementListItem | AnnouncementWithComments
   defaultExpanded?: boolean
   headingLevel?: 'h2' | 'h3'
+  compact?: boolean
 }
 
 export default function AnnouncementCard({
   announcement,
   defaultExpanded = false,
   headingLevel = 'h3',
+  compact = false,
 }: AnnouncementCardProps): ReactElement {
   const HeadingTag = headingLevel
   const [commentsOpen, setCommentsOpen] = useState(defaultExpanded)
@@ -114,8 +116,14 @@ export default function AnnouncementCard({
   }
 
   return (
-    <article className="rounded-xl bg-surface border border-line hover:border-indigo/30 p-6 sm:p-8 transition-colors">
-      <div className="flex flex-wrap items-center justify-between gap-3 mb-4">
+    <article
+      className={`rounded-xl bg-surface border border-line hover:border-indigo/30 transition-colors ${compact ? 'p-4 sm:p-5' : 'p-6 sm:p-8'
+        }`}
+    >
+      <div
+        className={`flex flex-wrap items-center justify-between gap-3 ${compact ? 'mb-3' : 'mb-4'
+          }`}
+      >
         <div className="flex flex-wrap items-center gap-2.5">
           <span
             className={`inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full border text-xs font-medium ${kindMeta.tone}`}
@@ -135,33 +143,42 @@ export default function AnnouncementCard({
       </div>
 
       {announcement.cover_image_url && (
-        <div className="mb-5 overflow-hidden rounded-lg border border-line bg-paper">
+        <div className="mb-3.5 overflow-hidden rounded-lg border border-line bg-paper flex items-center justify-center">
           <img
             src={announcement.cover_image_url}
             alt={announcement.title}
             loading="lazy"
             decoding="async"
-            className="w-full max-h-72 object-cover block"
+            className={`w-full h-auto object-contain object-center mx-auto block ${compact ? 'max-h-56' : 'max-h-96'}`}
           />
         </div>
       )}
 
-      <HeadingTag className="text-xl sm:text-2xl font-semibold tracking-[-0.02em] text-ink mb-2.5">
+      <HeadingTag
+        className={`font-semibold tracking-[-0.02em] text-ink ${compact ? 'text-lg sm:text-xl mb-2' : 'text-xl sm:text-2xl mb-2.5'
+          }`}
+      >
         {announcement.title}
       </HeadingTag>
 
       {announcement.event_date && (
-        <p className="inline-flex items-center gap-2 text-xs font-medium text-indigo mb-3">
+        <p className="inline-flex items-center gap-2 text-xs font-medium text-indigo mb-2.5">
           <Icon name="calendar" className="size-3.5" />
           <span>Date prévue : {formatDate(announcement.event_date)}</span>
         </p>
       )}
 
-      <p className="text-sm sm:text-base text-muted leading-[1.65] whitespace-pre-line">
+      <p
+        className={`text-sm sm:text-base text-muted leading-[1.6] whitespace-pre-line ${compact ? 'line-clamp-3' : ''
+          }`}
+      >
         <RichText text={announcement.content} />
       </p>
 
-      <div className="mt-5 flex flex-wrap items-center justify-between gap-4">
+      <div
+        className={`flex flex-wrap items-center justify-between gap-4 ${compact ? 'mt-3.5' : 'mt-5'
+          }`}
+      >
         <button
           type="button"
           onClick={() => setCommentsOpen((prev) => !prev)}

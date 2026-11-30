@@ -7,10 +7,6 @@ import {
   truncateOgText,
 } from './_ogLayout.js'
 
-export const config = {
-  runtime: 'edge',
-}
-
 const DEFAULT_SITE_ORIGIN = 'https://portfolio-vs28.vercel.app'
 const DEFAULT_SUPABASE_URL = 'https://bemwrrgnquvnuuxjghhm.supabase.co'
 const DEFAULT_SUPABASE_KEY = 'sb_publishable_SpSllH6khfzhvjIceQPOZA_WPlckQAV'
@@ -36,14 +32,18 @@ const CREDENTIAL_KIND_LABELS = {
 let cachedFontsPromise = null
 
 function resolveSiteOrigin(req) {
-  const configured = typeof process !== 'undefined' ? process.env?.SITE_URL?.trim() : ''
+  const configured = process.env?.SITE_URL?.trim()
   if (configured && /^https?:\/\//i.test(configured)) {
     return configured.replace(/\/+$/, '')
   }
   try {
-    const rawProto = (req.headers.get('x-forwarded-proto') || 'https').split(',')[0].trim()
+    const rawProto = String(req?.headers?.['x-forwarded-proto'] || 'https')
+      .split(',')[0]
+      .trim()
     const proto = rawProto === 'http' ? 'http' : 'https'
-    const rawHost = (req.headers.get('x-forwarded-host') || req.headers.get('host') || '')
+    const rawHost = String(
+      req?.headers?.['x-forwarded-host'] || req?.headers?.host || ''
+    )
       .split(',')[0]
       .trim()
     if (rawHost && /^[a-z0-9.-]+(?::\d+)?$/i.test(rawHost)) {
@@ -60,17 +60,6 @@ function stripMarkdownLinks(text) {
     .replace(/\[([^\]]+)\]\(((?:\([^)\s]*\)|[^)\s])+)\)/g, '$1')
     .replace(/\s+/g, ' ')
     .trim()
-}
-
-function arrayBufferToBase64(buffer) {
-  const bytes = new Uint8Array(buffer)
-  const chunkSize = 0x8000
-  let binary = ''
-  for (let i = 0; i < bytes.length; i += chunkSize) {
-    const chunk = bytes.subarray(i, i + chunkSize)
-    binary += String.fromCharCode.apply(null, chunk)
-  }
-  return btoa(binary)
 }
 
 function sanitizeRemoteUrl(rawUrl, siteOrigin) {
@@ -117,7 +106,7 @@ async function fetchSafeImageDataUrl(rawUrl, siteOrigin) {
     }
 
     const cleanMime = rawMime.split(';')[0].trim().toLowerCase()
-    const base64 = arrayBufferToBase64(buffer)
+    const base64 = Buffer.from(buffer).toString('base64')
     return `data:${cleanMime};base64,${base64}`
   } catch {
     return null
@@ -357,6 +346,75 @@ async function buildCardData({ type, id, siteOrigin, supabaseUrl, supabaseKey })
     }
   }
 
+  if (type === 'page') {
+    const pageId = String(id || '').trim().toLowerCase()
+    const avatarDataUrl = await fetchSafeImageDataUrl(profile?.avatar_url, siteOrigin)
+
+    if (pageId === 'projects') {
+      return {
+        kind: 'project',
+        authorName,
+        siteHost,
+        badge: 'Catalogue · Projets',
+        secondaryBadge: 'Full-Stack · APIs',
+        title: 'Projets & Réalisations',
+        description:
+          "Applications web conçues du schéma de base de données jusqu'aux démonstrations en ligne.",
+        tags: ['Full-Stack', 'Frontend', 'APIs', 'PostgreSQL'],
+        previewHost: `${siteHost}/projets`,
+      }
+    }
+
+    if (pageId === 'skills') {
+      return {
+        kind: 'profile',
+        authorName,
+        siteHost,
+        badge: 'Stack & Outils',
+        secondaryBadge: 'Ingénierie Web',
+        title: 'Compétences & Stack Technique',
+        subtitle: 'Frontend, Backend, Bases de données & DevOps',
+        description:
+          'Langages, frameworks et outils utilisés au quotidien pour concevoir des applications web fiables.',
+        location: profile?.location || 'Abidjan · Full-Stack Web',
+        tags: ['React', 'TypeScript', 'Node.js', 'PostgreSQL'],
+        avatarDataUrl,
+      }
+    }
+
+    if (pageId === 'updates') {
+      return {
+        kind: 'announcement',
+        authorName,
+        siteHost,
+        badge: 'Atelier · Actualités',
+        eventMonth: 'ATELIER',
+        eventDay: 'LIVE',
+        eventYear: 'Communauté',
+        title: 'Actualités, Chantiers & Sondages',
+        description:
+          'Suivez les projets en préparation, événements à venir, commentaires et votes communautaires.',
+      }
+    }
+
+    if (pageId === 'contact') {
+      return {
+        kind: 'profile',
+        authorName,
+        siteHost,
+        badge: 'Disponible · Réponse sous 24h',
+        secondaryBadge: 'Freelance & CDI',
+        title: 'Discutons de votre projet',
+        subtitle: profile?.role || 'Développeur Full-Stack Web',
+        description:
+          'Un projet précis, une collaboration ou une opportunité ? Écrivez-moi directement depuis le portfolio.',
+        location: profile?.location || 'Abidjan · Remote / International',
+        tags: ['React', 'TypeScript', 'Node.js', 'PostgreSQL'],
+        avatarDataUrl,
+      }
+    }
+  }
+
   // Par défaut : Carte profil / page d'accueil
   const [skillRows, avatarDataUrl] = await Promise.all([
     querySupabase(
@@ -399,22 +457,56 @@ async function buildCardData({ type, id, siteOrigin, supabaseUrl, supabaseKey })
   }
 }
 
-export default async function handler(req) {
+function isValidPngBuffer(buf) {
+  return (
+    Boolean(buf) &&
+    buf.byteLength > 4096 &&
+    buf[0] === 0x89 &&
+    buf[1] === 0x50 &&
+    buf[2] === 0x4e &&
+    buf[3] === 0x47
+  )
+}
+
+async function renderValidPngBuffer(tree, fonts) {
+  const imageRes = new ImageResponse(tree, {
+    width: OG_WIDTH,
+    height: OG_HEIGHT,
+    fonts: fonts && fonts.length > 0 ? fonts : undefined,
+  })
+  const pngBuffer = Buffer.from(await imageRes.arrayBuffer())
+  if (!isValidPngBuffer(pngBuffer)) {
+    throw new Error(`Invalid OG PNG buffer (${pngBuffer.byteLength} bytes)`)
+  }
+  return pngBuffer
+}
+
+function extractQueryParam(req, siteOrigin, key) {
+  const raw = req?.query?.[key]
+  if (Array.isArray(raw)) return String(raw[0] || '').trim()
+  if (raw !== undefined && raw !== null) return String(raw).trim()
   try {
-    const siteOrigin = resolveSiteOrigin(req)
-    const url = new URL(req.url)
-    const type = String(url.searchParams.get('type') || 'profile').trim()
-    const id = String(url.searchParams.get('id') || '').trim()
-    const theme = url.searchParams.get('theme') === 'light' ? 'light' : 'dark'
+    const parsed = new URL(req?.url || '/', siteOrigin)
+    return String(parsed.searchParams.get(key) || '').trim()
+  } catch {
+    return ''
+  }
+}
+
+export default async function handler(req, res) {
+  const siteOrigin = resolveSiteOrigin(req)
+
+  try {
+    const type = extractQueryParam(req, siteOrigin, 'type') || 'profile'
+    const id = extractQueryParam(req, siteOrigin, 'id')
+    const theme = extractQueryParam(req, siteOrigin, 'theme') === 'light' ? 'light' : 'dark'
 
     const supabaseUrl =
-      (typeof process !== 'undefined' && (process.env?.VITE_SUPABASE_URL || process.env?.SUPABASE_URL)) ||
-      DEFAULT_SUPABASE_URL
+      process.env?.VITE_SUPABASE_URL || process.env?.SUPABASE_URL || DEFAULT_SUPABASE_URL
     const supabaseKey =
-      (typeof process !== 'undefined' &&
-        (process.env?.VITE_SUPABASE_PUBLISHABLE_KEY ||
-          process.env?.VITE_SUPABASE_ANON_KEY ||
-          process.env?.SUPABASE_ANON_KEY)) ||
+      process.env?.VITE_SUPABASE_PUBLISHABLE_KEY ||
+      process.env?.VITE_SUPABASE_ANON_KEY ||
+      process.env?.SUPABASE_ANON_KEY ||
       DEFAULT_SUPABASE_KEY
 
     const [cardData, fonts] = await Promise.all([
@@ -423,33 +515,46 @@ export default async function handler(req) {
     ])
 
     const tree = buildOgCardTree(cardData, theme)
+    const pngBuffer = await renderValidPngBuffer(tree, fonts)
 
-    return new ImageResponse(tree, {
-      width: OG_WIDTH,
-      height: OG_HEIGHT,
-      fonts: fonts.length > 0 ? fonts : undefined,
-      headers: {
-        'Cache-Control': 'public, s-maxage=3600, stale-while-revalidate=86400',
-      },
-    })
+    res.setHeader('Content-Type', 'image/png')
+    res.setHeader('Content-Length', String(pngBuffer.byteLength))
+    res.setHeader('Cache-Control', 'public, max-age=0, s-maxage=3600, stale-while-revalidate=86400')
+    return res.status(200).send(pngBuffer)
   } catch {
-    const fallbackTree = buildOgCardTree(
-      {
-        kind: 'profile',
-        title: 'Yao Jean Angoa (Angy)',
-        subtitle: 'Développeur Full-Stack Web',
-        description:
-          'Conception d’applications web réactives, robustes et centrées utilisateur.',
-        tags: ['React', 'TypeScript', 'Node.js', 'PostgreSQL'],
-      },
-      'dark'
-    )
-    return new ImageResponse(fallbackTree, {
-      width: OG_WIDTH,
-      height: OG_HEIGHT,
-      headers: {
-        'Cache-Control': 'public, s-maxage=300',
-      },
-    })
+    try {
+      const fallbackTree = buildOgCardTree(
+        {
+          kind: 'profile',
+          title: 'Yao Jean Angoa (Angy)',
+          subtitle: 'Développeur Full-Stack Web',
+          description:
+            'Conception d’applications web réactives, robustes et centrées utilisateur.',
+          tags: ['React', 'TypeScript', 'Node.js', 'PostgreSQL'],
+        },
+        'dark'
+      )
+      const fallbackBuffer = await renderValidPngBuffer(fallbackTree, [])
+      res.setHeader('Content-Type', 'image/png')
+      res.setHeader('Content-Length', String(fallbackBuffer.byteLength))
+      res.setHeader('Cache-Control', 'public, max-age=0, s-maxage=300')
+      return res.status(200).send(fallbackBuffer)
+    } catch {
+      try {
+        const staticRes = await fetch(`${siteOrigin}/og-default.png`)
+        if (staticRes.ok) {
+          const staticBuf = Buffer.from(await staticRes.arrayBuffer())
+          if (isValidPngBuffer(staticBuf)) {
+            res.setHeader('Content-Type', 'image/png')
+            res.setHeader('Content-Length', String(staticBuf.byteLength))
+            res.setHeader('Cache-Control', 'public, max-age=0, s-maxage=300')
+            return res.status(200).send(staticBuf)
+          }
+        }
+      } catch {
+        // Repli final par redirection statique
+      }
+      return res.redirect(302, `${siteOrigin}/og-default.png`)
+    }
   }
 }

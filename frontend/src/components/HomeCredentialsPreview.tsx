@@ -14,13 +14,13 @@ export default function HomeCredentialsPreview(): ReactElement | null {
     return null
   }
 
-  const previewItems = credentials.slice(0, 4)
+  const previewItems = credentials.slice(0, 2)
 
   return (
     <section
       id="parcours"
       aria-labelledby="home-credentials-title"
-      className="py-12 md:py-24 border-b border-line transition-colors"
+      className="py-10 md:py-16 border-b border-line transition-colors"
     >
       <div className="container-custom">
         <div className="section-rail">

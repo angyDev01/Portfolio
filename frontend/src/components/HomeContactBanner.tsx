@@ -20,7 +20,7 @@ export default function HomeContactBanner(): ReactElement {
     <section
       id="contact-invitation"
       aria-labelledby="contact-banner-title"
-      className="bg-indigo text-indigo-fg py-12 md:py-24 transition-colors"
+      className="bg-indigo text-indigo-fg py-10 md:py-16 transition-colors"
     >
       <div className="container-custom flex flex-col md:flex-row md:items-end justify-between gap-7 md:gap-8">
         <div className="max-w-[52ch]">
