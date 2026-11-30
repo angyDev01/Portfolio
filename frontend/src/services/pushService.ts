@@ -18,6 +18,14 @@ export interface SendPushResult {
   error?: string
 }
 
+export const PUSH_STATUS_EVENT = 'angy:push-status-changed'
+
+function emitPushStatusChange(): void {
+  if (typeof window !== 'undefined') {
+    window.dispatchEvent(new CustomEvent(PUSH_STATUS_EVENT))
+  }
+}
+
 const VAPID_PUBLIC_KEY = (import.meta.env.VITE_VAPID_PUBLIC_KEY || '').trim()
 
 /**
@@ -125,6 +133,7 @@ export async function subscribeToPush(
       }
     }
 
+    emitPushStatusChange()
     return { ok: true, subscription }
   } catch (err) {
     const msg = err instanceof Error ? err.message : 'Erreur lors de l’activation des notifications.'
@@ -148,6 +157,7 @@ export async function unsubscribeFromPush(): Promise<{ ok: boolean; error?: stri
       body: JSON.stringify({ endpoint }),
     }).catch(() => undefined)
 
+    emitPushStatusChange()
     return { ok: true }
   } catch (err) {
     const msg = err instanceof Error ? err.message : 'Impossible de désactiver les notifications.'

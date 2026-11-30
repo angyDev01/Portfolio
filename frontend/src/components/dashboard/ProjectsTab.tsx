@@ -24,7 +24,8 @@ interface ProjectsTabProps {
     editingId: string | null,
     projectData: ProjectFormData,
     selectedSkills: string[],
-    newCoverFile: File | null
+    newCoverFile: File | null,
+    notifySubscribers?: boolean
   ) => Promise<boolean>
   onDeleteProject: (p: DbProject) => void
 }

@@ -618,13 +618,15 @@ export function useDashboardData() {
 
       if (res.ok) {
         let toastMsg = editingId ? 'Annonce mise à jour.' : 'Annonce publiée.'
+        const createdId = 'id' in res && typeof res.id === 'string' ? res.id : undefined
+        const targetId = editingId || createdId
         if (notifySubscribers && payload.is_published) {
           const pushRes = await sendAdminPushNotification({
             topic: 'announcements',
             title: payload.title,
             body: stripRichLinks(payload.content).slice(0, 160),
-            url: editingId ? `/actualites?annonce=${encodeURIComponent(editingId)}` : '/actualites',
-            tag: editingId ? `announcement-${editingId}` : 'announcement-new',
+            url: targetId ? `/actualites?annonce=${encodeURIComponent(targetId)}` : '/actualites',
+            tag: targetId ? `announcement-${targetId}` : 'announcement-new',
           })
           toastMsg += pushRes.ok
             ? ` · Notification envoyée (${pushRes.sent ?? 0} abonné(s)).`

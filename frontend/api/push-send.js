@@ -125,6 +125,7 @@ export default async function handler(req, res) {
         if (statusCode === 404 || statusCode === 410) {
           expiredIds.push(sub.id)
         } else {
+          console.error('[push-send] Erreur envoi Web Push:', statusCode, err?.body || err?.message)
           failed += 1
         }
       }

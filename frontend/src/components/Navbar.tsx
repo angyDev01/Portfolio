@@ -4,7 +4,7 @@ import { DEFAULT_PROFILE_CONTACT } from '../config/defaults'
 import { useProfile } from '../hooks/usePortfolioData'
 import { portfolioService } from '../services/portfolioService'
 import Icon from './Icon'
-import PushSubscribeButton from './PushSubscribeButton'
+import NotificationCenter from './NotificationCenter'
 import ScrollProgressBar from './ScrollProgressBar'
 import { useTheme } from '../context/ThemeContext'
 
@@ -141,9 +141,9 @@ export default function Navbar(): ReactElement {
             ))}
           </nav>
 
-          {/* Actions Desktop : thème + alertes PWA + seul bouton plein Contact */}
+          {/* Actions Desktop : centre de notifications + thème + seul bouton plein Contact */}
           <div className="hidden md:flex items-center gap-3">
-            <PushSubscribeButton variant="icon" />
+            <NotificationCenter />
             <button
               type="button"
               onClick={toggleTheme}
@@ -165,7 +165,7 @@ export default function Navbar(): ReactElement {
 
           {/* Commandes Mobiles : cibles tactiles 44x44px */}
           <div className="md:hidden flex items-center gap-2">
-            <PushSubscribeButton variant="icon" />
+            <NotificationCenter />
             <button
               type="button"
               onClick={toggleTheme}

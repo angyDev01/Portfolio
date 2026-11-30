@@ -30,7 +30,8 @@ interface CommunityTabProps {
   onSaveAnnouncement: (
     editingId: string | null,
     input: SaveAnnouncementInput,
-    coverFile: File | null
+    coverFile: File | null,
+    notifySubscribers?: boolean
   ) => Promise<boolean>
   onDeleteAnnouncement: (id: string, title: string) => void
   onToggleCommentApproval: (commentId: string, isApproved: boolean) => Promise<void>
@@ -164,11 +165,12 @@ export default function CommunityTab({
   const handleSaveAnnouncementModal = async (
     editingId: string | null,
     input: SaveAnnouncementInput,
-    coverFile: File | null
+    coverFile: File | null,
+    notifySubscribers = false
   ): Promise<boolean> => {
     setSavingAnnouncement(true)
     try {
-      return await onSaveAnnouncement(editingId, input, coverFile)
+      return await onSaveAnnouncement(editingId, input, coverFile, notifySubscribers)
     } finally {
       setSavingAnnouncement(false)
     }

@@ -207,7 +207,7 @@ export const announcementService = {
     }
   },
 
-  async createAnnouncement(input: SaveAnnouncementInput): Promise<{ ok: boolean; error?: string }> {
+  async createAnnouncement(input: SaveAnnouncementInput): Promise<{ ok: boolean; id?: string; error?: string }> {
     try {
       invalidateCache('announcements')
       const safeActionUrl = input.action_url ? sanitizeUrl(input.action_url, '') : ''
@@ -225,11 +225,12 @@ export const announcementService = {
         is_published: input.is_published,
       }
 
-      let { error } = await supabase.from('announcements').insert([row])
+      let { data, error } = await supabase.from('announcements').insert([row]).select('id').single()
       // Si la colonne comments_moderated n'est pas encore ajoutée en base, on retente sans elle
       if (error && (error.code === '42703' || (error.message && error.message.includes('comments_moderated')))) {
         delete row.comments_moderated
-        const retry = await supabase.from('announcements').insert([row])
+        const retry = await supabase.from('announcements').insert([row]).select('id').single()
+        data = retry.data
         error = retry.error
       }
 
@@ -238,7 +239,7 @@ export const announcementService = {
         return { ok: false, error: formatSupabaseError(error, 'Erreur création annonce') }
       }
       invalidateCache('announcements')
-      return { ok: true }
+      return { ok: true, id: typeof data?.id === 'string' ? data.id : undefined }
     } catch (err: unknown) {
       console.error('Exception creating announcement:', err)
       return {

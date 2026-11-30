@@ -3,6 +3,7 @@ import { BrowserRouter, Routes, Route, useLocation, useNavigate, useParams, Navi
 import Navbar from './components/Navbar'
 import Footer from './components/Footer'
 import BackToTop from './components/BackToTop'
+import NotificationPromptBanner from './components/NotificationPromptBanner'
 import HomePage from './pages/HomePage'
 import ProtectedRoute from './components/ProtectedRoute'
 import { ThemeProvider } from './context/ThemeContext'
@@ -356,6 +357,9 @@ function MainLayout(): ReactElement {
 
       {/* Bouton retour en haut de page (pages publiques) */}
       {!isAdminArea && <BackToTop />}
+
+      {/* Invitation discrète d'accès aux notifications à l'ouverture (pages publiques) */}
+      {!isAdminArea && <NotificationPromptBanner />}
 
       {/* Footer avec le déclencheur tactile secret (pages publiques) */}
       {!isAdminArea && <Footer />}
